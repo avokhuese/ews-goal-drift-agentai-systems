@@ -16,10 +16,11 @@ stated):
 
 - The drift onset label fires in 30/30 drifting and 2/30 non-drifting runs.
 - Rising goal-drift variance, the textbook precursor, fires a median of 6.5
-  turns *after* onset. With MiniLM embeddings its timing does not differ between
-  the two conditions.
-- Most indicators with a positive lead time fire about as early without drift,
-  so lead times need a no-drift null.
+  turns *after* onset. With MiniLM embeddings we detect no difference in
+  timing between the two conditions.
+- Seven of ten indicators have a positive median lead time, but none fires
+  significantly earlier than without drift after correction, so lead times need a
+  no-drift null.
 - The variance trend of query novelty separates the two conditions (AUC 0.86),
   but only in retrospect, and not reliably with MiniLM (AUC 0.63, p = 0.085).
 
@@ -106,7 +107,8 @@ The TF-IDF vs. `all-MiniLM-L6-v2` comparison needs `sentence-transformers` (the
 model is downloaded on first use) and is skipped if the package is not installed.
 If it hangs on the CPU, set `OMP_NUM_THREADS=1`.
 
-To repeat the multi-seed tables with MiniLM (saved as `report_*_minilm.csv`):
+To repeat the multi-seed tables with MiniLM (saved as `report_*_minilm.csv`)
+and the bootstrap interval for the AUC difference (`report_auc_difference.csv`):
 
 ```bash
 python scripts/report_stats.py --embedder sentence-transformers

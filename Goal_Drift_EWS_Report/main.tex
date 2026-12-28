@@ -66,10 +66,10 @@ gradual rise in drift, which gives a null condition. Over 30 seeds per condition
 onset fires in every drifting run and in two non-drifting runs, but the
 indicators do not convincingly anticipate it. Rising goal-drift variance, the
 textbook precursor, fires a median of 6.5 turns \emph{after} onset with TF-IDF
-embeddings. Most
-indicators with positive lead times fire about as early, or earlier, without
-drift, so a
-positive lead time alone is not evidence of a precursor. The one trend that clearly separates the
+embeddings. Several
+indicators have positive lead times, but none fires significantly earlier than
+it does without drift once multiple comparisons are corrected for, so a positive
+lead time alone is not evidence of a precursor. The one trend that clearly separates the
 two conditions, query-novelty variance (AUC $0.86$), does so only in retrospect
 and weakens to AUC $0.63$ ($p = 0.085$) when the same episodes are embedded with
 a sentence transformer. We conclude that lead times must be reported against a
@@ -920,8 +920,9 @@ quantile rule tends to fire early even without drift. We therefore judge
 positive leads against $L_0$.
 
 \textbf{Positive lead times are mostly not precursors.} Seven of the ten
-indicators have a positive median lead, up to $+12.5$ turns, but most have a
-similar or longer lead without drift. The one candidate precursor is
+indicators have a positive median lead, up to $+12.5$ turns, but four of
+these leads are as long or longer without drift, and none is significantly longer
+with drift after correction. The one candidate precursor is
 \textit{retrieval\_offtopic} autocorrelation ($L = +10.5$ against
 $L_0 = +1.0$; $p = 0.039$). It does not survive correction for ten
 comparisons, and it derives from the same stream as the onset label.
@@ -992,8 +993,10 @@ variance over the seeds of Section~\ref{sec:results:seeds}.
     TF-IDF findings that rest on embeddings do not carry over. The
     \textit{query\_novelty} variance trend still falls more without drift
     ($-0.37$ against $-0.24$), but the separation is weaker and not significant
-    (AUC $0.63$, $p = 0.085$). The \textit{goal\_drift} variance trend vanishes
-    in both conditions, and its fire turn no longer differs between them
+    (AUC $0.63$, $p = 0.085$). Resampling the seeds jointly for both embedders
+    gives a drop in AUC of $0.23$ (95\% bootstrap interval $[0.10, 0.36]$), so
+    the embedder itself makes a difference here. The \textit{goal\_drift} variance trend is
+    near zero in both conditions, and its fire turn no longer differs detectably
     ($p = 0.80$). No embedding-based indicator reaches even the uncorrected
     $0.05$ level. B2 now has a median lead of $+12.0$ turns, but $+23.0$ without
     drift, so this too is no early warning. The sign of $\hat{\mu}_t$ remains
@@ -1043,9 +1046,10 @@ classical early-warning indicators to each, and fits a Stuart--Landau normal
 form to the PCA-projected semantic trajectory. The main result is negative.
 Over 30 seeds with TF-IDF embeddings, rising \textit{goal\_drift} variance fires
 a median of $6.5$ turns after the heuristic onset, and later than it does in runs
-without drift; with MiniLM its timing does not differ between the two.
-Most other indicators have positive lead times, but these are mostly similar or
-longer when there is no drift. The estimated Stuart--Landau parameter turns negative mainly in \emph{non-drifting}
+without drift; with MiniLM we detect no difference in timing between the two
+($p = 0.80$). Seven of the ten indicators have positive median lead times with
+either embedder, but none fires significantly earlier than without drift after
+correction for multiple comparisons. The estimated Stuart--Landau parameter turns negative mainly in \emph{non-drifting}
 runs, so its sign does not indicate drift. We therefore find no convincing evidence of critical slowing down before
 drift on this testbed.
 

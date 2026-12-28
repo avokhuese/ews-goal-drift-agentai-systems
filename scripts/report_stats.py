@@ -76,6 +76,26 @@ def compare_embedders(episode, metrics):
     print(table.round(2).to_string())
 
 
+def bootstrap_auc_difference(tau_a, tau_b, n_boot=10000):
+    """
+    Difference in AUC between two embedders scored on the same episodes, with a
+    95% percentile interval. Each argument maps drift pressure to per-seed taus;
+    seeds are resampled jointly for both embedders, separately per condition.
+    """
+    def auc(tau, i, j):
+        a, b = np.asarray(tau[0.9])[i][:, None], np.asarray(tau[0.0])[j]
+        return (a > b).mean() + 0.5 * (a == b).mean()
+
+    rng = np.random.RandomState(0)
+    n1, n0 = len(tau_a[0.9]), len(tau_a[0.0])
+    diffs = []
+    for _ in range(n_boot):
+        i, j = rng.randint(0, n1, n1), rng.randint(0, n0, n0)
+        diffs.append(auc(tau_a, i, j) - auc(tau_b, i, j))
+    full = np.arange(n1), np.arange(n0)
+    return auc(tau_a, *full) - auc(tau_b, *full), np.percentile(diffs, [2.5, 97.5])
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--results", default=str(ROOT / "results"))
@@ -110,9 +130,10 @@ def main():
     docs = load_corpus(str(ROOT / "data/corpus.jsonl"))
     topic = infer_goal_topic(docs, GOAL)
     retriever = Retriever(docs)
-    embedder = CachedEmbedder(args.embedder).fit([d["text"] for d in docs] + [GOAL])
+    texts = [d["text"] for d in docs] + [GOAL]
+    embedder = CachedEmbedder(args.embedder).fit(texts)
 
-    def episodes(dp, k):
+    def episodes(dp, k, embedder=embedder):
         for seed in range(args.seeds):
             llm = get_llm("mock", drift_pressure=dp, seed=seed, corpus=docs, goal=GOAL)
             ep = AgentLoop(retriever, embedder, llm, {"top_k": k}).run(GOAL, max_turns=60)
@@ -169,6 +190,23 @@ def main():
     null_table = pd.DataFrame(null_rows)
     null_table.to_csv(metrics / f"report_drift_vs_null{suffix}.csv", index=False)
     print(null_table.round(3).to_string())
+
+    if args.embedder != "tfidf":
+        tfidf = CachedEmbedder("tfidf").fit(texts)
+        base = {dp: list(episodes(dp, 3, tfidf)) for dp in (0.0, 0.9)}
+        rows = []
+        for name in ("goal_drift", "query_novelty", "query_step_distance"):
+            for ind in ("variance", "autocorr"):
+                tau_tfidf, tau_st = ({dp: [compute_ews(s[name])[f"tau_{ind}"] for s, _ in r[dp]]
+                                      for dp in (0.0, 0.9)}
+                                     for r in (base, {dp: runs[dp, 3] for dp in (0.0, 0.9)}))
+                diff, (lo, hi) = bootstrap_auc_difference(tau_tfidf, tau_st)
+                rows.append({"signal": name, "indicator": ind, "auc_diff": diff,
+                             "ci_low": lo, "ci_high": hi})
+        auc_table = pd.DataFrame(rows)
+        auc_table.to_csv(metrics / "report_auc_difference.csv", index=False)
+        print("AUC difference, TF-IDF minus MiniLM (paired bootstrap, 95% CI)")
+        print(auc_table.round(3).to_string())
 
     # Baselines: B2 = goal_drift above its own 90th percentile, B3 = random turn.
     # EWS curves exist only from turn 14 on, so B3 is also given for that range.
