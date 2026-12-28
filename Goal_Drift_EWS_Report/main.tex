@@ -61,15 +61,16 @@ low-dimensional dynamical system, and build a reproducible prototype to test
 this. We extract five per-turn observables (goal drift, query novelty, query
 step distance, evidence entropy, and retrieval off-topicness), apply classical
 early-warning indicators to each, and fit a Stuart--Landau normal form to the
-PCA-projected trajectory. A corpus-aware mock LLM lets us switch drift off,
-which gives a null condition. Over 30 seeds per condition, the heuristic drift
+PCA-projected trajectory. A corpus-aware mock LLM lets us switch off the
+gradual rise in drift, which gives a null condition. Over 30 seeds per condition, the heuristic drift
 onset fires in every drifting run and in two non-drifting runs, but the
 indicators do not convincingly anticipate it. Rising goal-drift variance, the
 textbook precursor, fires a median of 6.5 turns \emph{after} onset. Most
-indicators with positive lead times fire about as early without drift, so a
-positive lead time alone is not evidence of a precursor. Only the variance trend
-of query novelty clearly separates the two conditions (AUC $0.86$), and it does
-so retrospectively. We conclude that lead times must be reported against a
+indicators with positive lead times fire about as early, or earlier, without
+drift, so a
+positive lead time alone is not evidence of a precursor. Among the trends, only that of
+query-novelty variance clearly separates the two conditions (AUC $0.86$), and it
+does so retrospectively. We conclude that lead times must be reported against a
 no-drift null, and that on this testbed the indicators characterise drift rather
 than predict it.
 \end{abstract}
@@ -388,7 +389,7 @@ stable regime ($\mu < 0$) and late turns cross into the unstable regime
 ($\mu > 0$) when $\rho_{\text{dp}} > 0.5$. At each turn the probability of
 sampling an off-topic term is
 $$p_{\text{drift}}(t) = \sigma(4\mu(t)),$$ where $\sigma$ is the logistic
-function, plus a small oscillatory term $\tfrac{1}{2}\sin(2t)\max(0,\mu(t))$
+function, plus a small oscillatory term $\tfrac{1}{10}\sin(2t)\max(0,\mu(t))$
 to mimic the Hopf-like oscillation that accompanies a supercritical
 bifurcation. The mock's queries therefore exhibit exactly the kind of
 regime change the EWS is designed to detect, while remaining entirely
@@ -520,7 +521,8 @@ leading two principal components. The projected coordinates
 $Z_t \in \mathbb{R}^{2}$ are treated as a phase-space surrogate for the
 complex Stuart-Landau variable $z$ of \eqref{eq:sl}. Writing
 $r_t = \|Z_t\|$ and applying \eqref{eq:mu_hat} with a five-turn smoothing
-kernel on $r_t$ gives the per-turn estimate $\hat{\mu}_t$. We do not fit
+kernel on $r_t$ gives the per-turn estimate $\hat{\mu}_t$; the implementation
+uses central rather than forward differences. We do not fit
 the full Stuart-Landau equation, as used for example by Selivanov et
 al.~\cite{selivanov2012adaptive}; the point of the estimator is only to
 detect the sign change of $\hat{\mu}_t$, which is the qualitative
@@ -587,16 +589,16 @@ the heuristic onset turn. We report four quantities per episode:
 
 \begin{itemize}
     \item \textbf{Lead time.} $L = t^{\ast} - \hat{t}$ turns. Positive $L$
-    means the detector fired before onset. We report the median and
-    interquartile range across seeds; the median is more robust than the mean
+    means the detector fired before onset. We report the median
+    across seeds; the median is more robust than the mean
     because occasional late-fire episodes produce heavy left tails.
     \item \textbf{Kendall-$\tau$.} The rank-correlation statistic of
     \eqref{eq:kendall} computed on each EWS curve. We report $\tau$ for
     variance and autocorrelation on every signal; a large positive $\tau$
     indicates a monotone precursor.
-    \item \textbf{Seed-to-seed variance.} For each summary statistic we
-    report the standard deviation across $n=30$ seeds. This is our primary
-    uncertainty quantification; we do not assume Gaussianity of $L$.
+    \item \textbf{Seed-to-seed variance.} For each Kendall-$\tau$ we
+    report the standard deviation across $n=30$ seeds. Fire turns are compared
+    with a rank test, so we do not assume Gaussianity of $L$.
     \item \textbf{Onset-threshold sensitivity.} The lead-time distribution
     recomputed over a grid of onset thresholds.
 \end{itemize}
@@ -616,7 +618,7 @@ the heuristic onset turn. We report four quantities per episode:
                             $L>0$ is early, $L<0$ is late. \\
         Kendall-$\tau$    & Monotonicity of an EWS curve; $\tau \approx 1$ is a
                             clean precursor, $\tau \approx 0$ is noise. \\
-        Seed std.\ $\sigma_{L}$ & Stability of $L$ across seeds; smaller is more
+        Seed std.\ of $\tau$ & Stability of $\tau$ across seeds; smaller is more
                             reliable. \\
         Threshold sensitivity & Spread of median $L$ across $\theta$; small spread
                             means the finding is not an artefact of thresholding. \\
@@ -668,9 +670,9 @@ We emphasise three limitations of \eqref{eq:onset}:
     \item It is aligned with the mock LLM's drift mechanism by construction,
     which risks circularity. We therefore treat the mock results as a
     controlled test of the indicators and make no claim about real agents.
-    \item It depends on $\theta$. We therefore repeat all experiments over
-    $\theta \in \{0.2, 0.3, 0.4, 0.5, 0.6, 0.7\}$ to give the sensitivity of
-    median lead time to this choice.
+    \item It depends on $\theta$. We therefore recompute the lead time of \textit{goal\_drift} variance over
+    $\theta \in \{0.2, 0.3, 0.4, 0.5, 0.6, 0.7\}$ to show how sensitive it is
+    to this choice.
 \end{enumerate}
 
 Unless stated otherwise, all reported numbers use $\theta = 0.3$, $m = 5$,
@@ -831,9 +833,12 @@ The estimated Stuart--Landau parameter $\hat{\mu}_t$ of \eqref{eq:mu_hat}
 $\hat{\mu}_t \in [0.44, 1.04]$; its mean rises from $0.57$ before onset to
 $0.77$ after. The sign change associated with a Hopf bifurcation does not
 appear here, nor in any of the 30 drifting runs of
-Section~\ref{sec:results:seeds}, where the minimum is $0.13$. The $r^2$ term is
-never negative and dominates for a trajectory centred by PCA, so the estimator
-can hardly become negative. We therefore treat $\hat{\mu}_t$ as a measure of
+Section~\ref{sec:results:seeds}, where the minimum is $0.13$. In contrast, $\hat{\mu}_t$ is briefly
+negative in all 30 non-drifting runs (about $6\%$ of turns; minimum $-0.35$).
+There the trajectory stays closer to its mean (mean $r = 0.45$ against $0.72$),
+so the $r^2$ term, which is never negative, is small enough for short
+contractions of $r$ to outweigh it. The sign of $\hat{\mu}_t$ thus reflects the
+spread of the trajectory and does not mark the onset of drift. We therefore treat $\hat{\mu}_t$ as a measure of
 distance from the trajectory mean, and not as evidence for or against a
 bifurcation.
 
@@ -844,7 +849,9 @@ bifurcation.
 
 A single episode cannot show whether an indicator responds to drift. We
 therefore run 30 seeds with drift ($\rho_{\text{dp}} = 0.9$) and 30 without
-($\rho_{\text{dp}} = 0$). The onset label behaves as intended: it fires in all
+($\rho_{\text{dp}} = 0$). The second condition removes the ramp, not every
+off-topic query: the mock keeps a constant probability of about $1.8\%$ per turn
+of sampling an off-topic term. The onset label behaves as intended: it fires in all
 30 drifting runs, at a median turn of $32$, and in two of the 30 non-drifting
 runs. For comparison, $\mu(t)$ of the mock crosses zero at $t \approx 33$.
 
@@ -892,7 +899,9 @@ non-drifting runs. Table~\ref{tab:seeds} and the baselines give four findings.
 weakly larger with drift ($+0.24$ against $+0.02$; AUC $0.66$, $p = 0.030$,
 which does not survive correction). It fires a median of $6.5$ turns after
 onset and significantly \emph{later} than in non-drifting runs
-($p < 0.001$), because its variance keeps growing while drift is under way.
+($p < 0.001$). The likely reason is that variance is largest when on-goal and
+off-topic turns are mixed most evenly: averaged over the drifting runs, the curve
+peaks at turn~42, about ten turns after the median onset, and then falls.
 The simple threshold B2 has a median lead of $-2.0$ turns, so the rolling
 variance does not improve on the raw signal.
 
@@ -907,7 +916,7 @@ positive leads against $L_0$.
 
 \textbf{Positive lead times are mostly not precursors.} Seven of the ten
 indicators have a positive median lead, up to $+12.5$ turns, but most have a
-similar lead without drift. The one candidate precursor is
+similar or longer lead without drift. The one candidate precursor is
 \textit{retrieval\_offtopic} autocorrelation ($L = +10.5$ against
 $L_0 = +1.0$; $p = 0.039$). It does not survive correction for ten
 comparisons, and it derives from the same stream as the onset label.
@@ -992,9 +1001,10 @@ classical early-warning indicators to each, and fits a Stuart--Landau normal
 form to the PCA-projected semantic trajectory. The main result is negative.
 Over 30 seeds, rising \textit{goal\_drift} variance fires a median of $6.5$
 turns after the heuristic onset, and later than it does in runs without drift.
-Other indicators have positive lead times, but mostly similar ones when there is
-no drift. The estimated Stuart--Landau parameter never changes sign in drifting
-runs. We therefore find no convincing evidence of critical slowing down before
+Most other indicators have positive lead times, but these are mostly similar or
+longer when there is no drift. The estimated Stuart--Landau parameter never
+changes sign in drifting runs, yet briefly does in every non-drifting run, so its
+sign does not indicate drift. We therefore find no convincing evidence of critical slowing down before
 drift on this testbed.
 
 Two results are useful beyond that. First, lead times need a no-drift null: a

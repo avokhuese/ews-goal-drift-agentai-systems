@@ -70,7 +70,8 @@ def main():
         for seed in range(args.seeds):
             llm = get_llm("mock", drift_pressure=dp, seed=seed, corpus=docs, goal=GOAL)
             ep = AgentLoop(retriever, embedder, llm, {"top_k": k}).run(GOAL, max_turns=60)
-            yield extract_all_signals(ep, topic), estimate_mu(project_trajectory(ep))
+            Z = project_trajectory(ep)
+            yield extract_all_signals(ep, topic), {"mu": estimate_mu(Z), "r": np.linalg.norm(Z, axis=1)}
 
     runs = {(dp, k): list(episodes(dp, k)) for dp in (0.0, 0.9) for k in (3, 5, 7)}
 
@@ -132,8 +133,15 @@ def main():
     for label, lead in (("B2", b2), ("B3 turns 0-59", np.repeat(ons, 1000) - rng.randint(0, 60, 1000 * len(ons))),
                         ("B3 turns 14-59", np.repeat(ons, 1000) - rng.randint(14, 60, 1000 * len(ons)))):
         print(f"{label}: median lead {np.median(lead):.1f} IQR {iqr(lead)}")
-    print("mu_hat min over all seeds:", {dp: round(min(m.min() for _, m in runs[dp, 3]), 3)
-                                         for dp in (0.0, 0.9)})
+    for dp in (0.0, 0.9):
+        mu = np.array([m["mu"] for _, m in runs[dp, 3]])
+        curve = np.mean([compute_ews(s["goal_drift"])["variance"] for s, _ in runs[dp, 3]], axis=0)
+        print(f"dp={dp}: mu_hat min {mu.min():.3f}, negative in {(mu < 0).any(axis=1).sum()} runs "
+              f"and {100 * (mu < 0).mean():.1f}% of turns, "
+              f"mean r {np.mean([m['r'].mean() for _, m in runs[dp, 3]]):.2f}, "
+              f"mean goal_drift variance curve peaks at turn {np.nanargmax(curve)}")
+    # Off-topic probability per turn that remains in the mock without the ramp.
+    print(f"residual p_drift at dp=0: {1 / (1 + np.exp(4.0)):.3f}")
 
     grid = []
     for (dp, k), eps in runs.items():
