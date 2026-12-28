@@ -24,9 +24,6 @@ stated):
 - The variance trend of query novelty separates the two conditions (AUC 0.86),
   but only in retrospect, and not reliably with MiniLM (AUC 0.63, p = 0.085).
 
-The full report is in
-[`Goal_Drift_EWS_Report/main.pdf`](Goal_Drift_EWS_Report/main.pdf).
-
 ## Install
 
 ```bash
@@ -97,7 +94,7 @@ python scripts/run_ews.py --episode ep.json
   quantile over the whole episode, and Gaussian detrending is two-sided, so both
   are retrospective measures rather than online detection.
 
-## Reproduce the report's statistics
+## Reproduce the statistics
 
 ```bash
 python scripts/report_stats.py   # also writes results/metrics/report_*.csv

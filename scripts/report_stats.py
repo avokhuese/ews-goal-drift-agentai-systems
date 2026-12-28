@@ -1,6 +1,6 @@
 #!/usr/bin/env python
 """
-Compute every number quoted in Goal_Drift_EWS_Report from the current code.
+Compute the multi-seed statistics and baselines from the current code.
 
 Reads the metrics written by run_ews.py for the representative episode, runs the
 mock agent over many seeds, and prints the results; the multi-seed tables and the
