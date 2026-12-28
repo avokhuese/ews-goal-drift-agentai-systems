@@ -118,7 +118,7 @@ divergence is large. This creates a structural detection latency.
 
 If goal drift is a gradual transition between stable regimes, it
 should exhibit the generic precursors that precede critical transitions
-in complex systems \cite{agentchangebench2025}. Scheffer et al.~\cite{scheffer2009early}
+in complex systems~\cite{scheffer2009early}. Scheffer et al.~\cite{scheffer2009early}
 demonstrated that diverse systems share a common signature as they approach a tipping point:
 \emph{critical slowing down}, the system's reduced capacity to recover
 from perturbations. This manifests statistically as rising variance
@@ -132,9 +132,9 @@ trajectories that are contractive, oscillatory, or
 exploratory~\cite{geometric2025}. Near a stability boundary, the
 Hopf bifurcation provides a canonical normal form, the
 Stuart-Landau equation, whose effective parameter \(\mu\) changes
-sign at the transition \cite{selivanov2012adaptive, stuartlandau2026}. The Stuart-Landau normal form has been used
+sign at the transition \cite{selivanov2012adaptive, thompson2004stuart}. The Stuart-Landau normal form has been used
 successfully as an early-warning substrate in physical
-systems~\cite{stuartlandau2026}, and its amplitude
+systems~\cite{thompson2004stuart}, and its amplitude
 dynamics mirror the loss of goal coherence in agentic loops.
 
 \subsection{Contributions}
@@ -246,7 +246,7 @@ perturbation. For $\mu > 0$ the origin is unstable and the system spirals onto
 a limit cycle of amplitude $r^{\ast} = \sqrt{\mu}$: the agent oscillates
 between competing interpretations rather than converging. The zero crossing
 $\mu = 0$ is the critical transition; $\mu$ is the parameter we wish to
-estimate \cite{boettiger2013early, lenton2012early}.
+estimate~\cite{lenton2012early}.
 
 Because we observe $\mathbf{x}_t$ rather than $z$, we project the observable
 trajectory to its leading two principal components and treat the projected
@@ -283,9 +283,9 @@ Two statistical signatures follow directly:
     as the primary indicator across ecosystems.
 
     \item \textbf{Rising lag-1 autocorrelation.} The same underlying
-    mechanism makes consecutive observations more similar. Avinash et
-    al.\ \cite{dakos2008slow} show that $\rho_1$ rises monotonically as the
-    system approaches the transition in a wide set of proxies.
+    mechanism makes consecutive observations more similar. Dakos et
+    al.\ \cite{dakos2008slow} find that autocorrelation increased before each of
+    eight ancient abrupt climate shifts.
 \end{itemize}
 
 Two secondary indicators, \emph{skewness} and \emph{kurtosis}, capture
@@ -616,13 +616,15 @@ the heuristic onset turn. We report four quantities per episode:
     \end{tabularx}
 \end{table}
 We deliberately do not report false-positive and false-negative rates as
-headline metrics, following the caution of Boettiger and
-Hastings~\cite{boettiger2013early} and Lenton et
-al.~\cite{lenton2012early} that precision/recall is misleading when the
-onset label is itself uncertain. Reporting them would imply a
-precision the setup does not support; we instead report the full lead-time
-distribution, which is interpretable under the heuristic without overstating
-its accuracy.
+headline metrics, because the onset label is itself uncertain. Reporting them
+would imply a precision the setup does not support; we instead report lead times,
+which are interpretable under the heuristic without overstating its accuracy.
+Two results from the literature shape how we do so. Boettiger and
+Hastings~\cite{boettiger2012prosecutor} show that testing warning signals only on
+systems known to have undergone a transition raises the rate of false positives,
+so we also run the agent without drift. Lenton et al.~\cite{lenton2012early}
+examine how detrending, window length, and filtering bandwidth affect such
+signals, and we ablate window and bandwidth accordingly.
 
 %-----------------------------------------------------------------------------
 \subsection{Drift Onset Labeling}
