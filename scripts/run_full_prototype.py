@@ -99,7 +99,7 @@ def main():
     with open(out_dir / "episodes" / "episode.json", "w") as f:
         json.dump({
             "original_goal": ep.original_goal,
-            "config": {**cfg["agent"], "goal_topic": goal_topic},
+            "config": {**cfg["agent"], **llm.settings(), "goal_topic": goal_topic},
             "turns": [
                 {"turn": t.turn, "query": t.query, "understanding": t.understanding,
                  "evidence_topics": t.evidence_topics, "evidence_texts": t.evidence_texts}

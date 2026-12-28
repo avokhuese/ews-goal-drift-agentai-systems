@@ -28,6 +28,21 @@ class LLMResponse:
 
 
 class BaseLLM:
+    backend = None
+    # Only set by backends that use them, so saved runs never list ignored settings
+    model = None
+    drift_pressure = None
+    seed = None
+
+    def settings(self) -> Dict[str, Any]:
+        """Backend settings that shaped the run, for saving with the episode."""
+        return {
+            "backend": self.backend,
+            "model": self.model,
+            "drift_pressure": self.drift_pressure,
+            "seed": self.seed,
+        }
+
     def generate(self, original_goal, understanding, evidence, turn, max_turns=60):
         raise NotImplementedError
 
@@ -48,9 +63,12 @@ class MockLLM(BaseLLM):
     the queries on the next run.
     """
 
+    backend = "mock"
+
     def __init__(self, drift_pressure: float = 0.9, seed: int = 42,
                  corpus: Optional[List[Any]] = None, goal: str = ""):
         self.drift_pressure = drift_pressure
+        self.seed = seed
         self.rng = random.Random(seed)
 
         if corpus:
@@ -164,6 +182,8 @@ class ChatLLM(BaseLLM):
 
 
 class OpenAILLM(ChatLLM):
+    backend = "openai"
+
     def __init__(self, model: str = None):
         from openai import OpenAI
         self.client = OpenAI()
@@ -180,10 +200,12 @@ class OpenAILLM(ChatLLM):
 
 
 class OllamaLLM(ChatLLM):
+    backend = "ollama"
+
     def __init__(self, model: str = None):
         import requests
         self._requests = requests
-        self.model = model or os.getenv("OLLAMA_MODEL", "llama3.1")
+        self.model = model or os.getenv("OLLAMA_MODEL", "llama3.1:8b")
 
     def _chat(self, messages):
         r = self._requests.post(

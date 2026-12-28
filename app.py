@@ -106,6 +106,7 @@ def run_agent_episode(cfg: dict, on_turn=None) -> Episode:
         corpus=docs,          # <-- mock LLM now sees the corpus
         goal=cfg["goal"],
     )
+    cfg["llm_settings"] = llm.settings()
     loop = AgentLoop(retriever, embedder, llm, {"top_k": cfg["top_k"]})
     return loop.run(cfg["goal"], max_turns=cfg["max_turns"], on_turn=on_turn)
 
@@ -128,9 +129,7 @@ def analyze_episode(ep: Episode, cfg: dict):
         "n_turns": len(ep.turns),
         "drift_onset_turn": drift_onset,
         "goal": ep.original_goal,
-        "backend": cfg["backend"],
-        "seed": cfg["seed"],
-        "drift_pressure": cfg["drift_pressure"],
+        **cfg.get("llm_settings", {}),
         "window": cfg["window"],
         "bandwidth": cfg["bandwidth"],
         "detrend": cfg["detrend"],
@@ -360,7 +359,7 @@ with st.sidebar:
         max_turns = st.slider("Max turns", 10, 200, 60, 5)
         top_k = st.slider("Top-k retrieved docs", 1, 8, 3)
         drift_pressure = st.slider("Drift pressure (mock only)", 0.0, 1.5, 0.9, 0.05)
-        seed = st.number_input("Seed", value=42, step=1)
+        seed = st.number_input("Seed (mock only)", value=42, step=1)
         embed_backend = st.selectbox(
             "Embedding backend", ["tfidf", "sentence-transformers"], index=0
         )
@@ -485,8 +484,10 @@ with tab_live:
         st.session_state.summary = summary
 
         st.session_state.history.append({
-            "label": f"{cfg['backend']} · seed={cfg['seed']} · "
-                     f"dp={cfg['drift_pressure']} · w={cfg['window']}",
+            "label": (f"mock · seed={cfg['seed']} · dp={cfg['drift_pressure']}"
+                      if cfg["backend"] == "mock"
+                      else f"{cfg['backend']} · {summary['model']}")
+                     + f" · w={cfg['window']}",
             "summary": summary,
             "signals": signals,
             "ews_by_signal": ews_by_signal,
@@ -597,7 +598,8 @@ with tab_log:
             "⬇️ Download episode (JSON)",
             json.dumps({
                 "original_goal": ep.original_goal,
-                "config": st.session_state.run_cfg,
+                "config": {**st.session_state.run_cfg,
+                           **st.session_state.run_cfg.get("llm_settings", {})},
                 "turns": [
                     {"turn": t.turn, "query": t.query, "understanding": t.understanding,
                      "evidence_texts": t.evidence_texts, "evidence_topics": t.evidence_topics}

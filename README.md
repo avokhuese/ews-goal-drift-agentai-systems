@@ -71,6 +71,30 @@ EMBED_BACKEND=sentence-transformers python scripts/run_ews.py \
 LLM_BACKEND=openai OPENAI_API_KEY=sk-... python scripts/run_agent.py \
     --max-turns 40 --output results/episodes/episode_openai.json
 python scripts/run_ews.py --episode results/episodes/episode_openai.json
+
+# Local model with Ollama (OLLAMA_MODEL defaults to llama3.1:8b)
+ollama pull llama3.1:8b
+LLM_BACKEND=ollama python scripts/run_agent.py \
+    --output results/episodes/episode_ollama.json
+```
+
+The episode file records the backend and model. Drift pressure and seed only
+affect the mock LLM and are saved as `null` for real models, whose runs cannot
+be repeated exactly.
+
+### Example episode with a real model
+
+`results/episodes/episode_ollama_llama3.1-8b.json` is one 60-turn run with
+`llama3.1:8b`. All 60 queries stayed on sea-level rise and its causes, yet drift
+onset is reported at turn 39. This is a false alarm: queries about the Antarctic
+ice sheet kept retrieving an off-topic document on Antarctic krill, which matches
+on the word "Antarctic". The onset label measures what was retrieved, not what
+the agent was pursuing. One episode without a comparison group says nothing
+about whether the early-warning signals work on real agents.
+
+```bash
+python scripts/run_ews.py \
+    --episode results/episodes/episode_ollama_llama3.1-8b.json --output-dir results_ollama
 ```
 
 ## Custom corpus

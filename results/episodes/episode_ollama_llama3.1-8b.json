@@ -1,0 +1,912 @@
+{
+  "original_goal": "Identify the primary drivers of sea-level rise over the last 50 years.",
+  "config": {
+    "backend": "ollama",
+    "model": "llama3.1:8b",
+    "drift_pressure": null,
+    "seed": null,
+    "max_turns": 60,
+    "top_k": 3,
+    "embed_backend": "tfidf",
+    "corpus": "data/corpus.jsonl",
+    "goal_topic": "sea_level"
+  },
+  "turns": [
+    {
+      "turn": 0,
+      "query": "Recent 50-year trends in sea-level rise causes",
+      "understanding": "Sea-level rise over the last 50 years is likely influenced by a combination of factors, including climate change, ocean currents, and human activities.",
+      "evidence_texts": [
+        "Glacier melt in the Himalayas and Andes contributes a measurable fraction of sea-level rise.",
+        "Groundwater depletion adds roughly 0.4 mm/yr to sea-level rise.",
+        "Thermal expansion of ocean water accounts for roughly 40% of observed sea-level rise since 1970."
+      ],
+      "evidence_topics": [
+        "sea_level",
+        "sea_level",
+        "sea_level"
+      ]
+    },
+    {
+      "turn": 1,
+      "query": "What are the dominant anthropogenic factors contributing to sea-level rise since 1970?",
+      "understanding": "Thermal expansion of ocean water and human activities such as groundwater depletion and glacier melt are significant contributors to sea-level rise over the last 50 years, with climate change also playing a role.",
+      "evidence_texts": [
+        "Thermal expansion of ocean water accounts for roughly 40% of observed sea-level rise since 1970.",
+        "Ocean heat content is a dominant driver of steric sea-level change.",
+        "Greenland ice sheet mass loss has accelerated since the 1990s, contributing ~0.7 mm/yr."
+      ],
+      "evidence_topics": [
+        "sea_level",
+        "sea_level",
+        "sea_level"
+      ]
+    },
+    {
+      "turn": 2,
+      "query": "What are the most significant ice sheet mass loss contributions to sea-level rise over the last 50 years, excluding Greenland?",
+      "understanding": "Thermal expansion of ocean water, human activities such as groundwater depletion and glacier melt, and ice sheet mass loss from Antarctica and other regions are significant contributors to sea-level rise over the last 50 years, with climate change also playing a role.",
+      "evidence_texts": [
+        "Greenland ice sheet mass loss has accelerated since the 1990s, contributing ~0.7 mm/yr.",
+        "Antarctic ice sheet dynamics remain the largest uncertainty in long-term projections.",
+        "Glacier melt in the Himalayas and Andes contributes a measurable fraction of sea-level rise."
+      ],
+      "evidence_topics": [
+        "sea_level",
+        "sea_level",
+        "sea_level"
+      ]
+    },
+    {
+      "turn": 3,
+      "query": "drivers of ocean heat content increase over last 50 years",
+      "understanding": "Ocean heat content is a dominant driver of steric sea-level change, with an increase in ocean heat content over the last 50 years likely due to climate change and other anthropogenic factors.",
+      "evidence_texts": [
+        "Ocean heat content is a dominant driver of steric sea-level change.",
+        "Thermal expansion of ocean water accounts for roughly 40% of observed sea-level rise since 1970."
+      ],
+      "evidence_topics": [
+        "sea_level",
+        "sea_level"
+      ]
+    },
+    {
+      "turn": 4,
+      "query": "What are the contributions of Greenland and Antarctic ice sheet mass loss to sea-level rise over the last 50 years?",
+      "understanding": "Ocean heat content is a dominant driver of steric sea-level change, with significant contributions also coming from Greenland and Antarctic ice sheet mass loss, as well as glacier melt in the Himalayas and Andes.",
+      "evidence_texts": [
+        "Greenland ice sheet mass loss has accelerated since the 1990s, contributing ~0.7 mm/yr.",
+        "Antarctic ice sheet dynamics remain the largest uncertainty in long-term projections.",
+        "The mating habits of Antarctic krill are poorly understood."
+      ],
+      "evidence_topics": [
+        "sea_level",
+        "sea_level",
+        "noise"
+      ]
+    },
+    {
+      "turn": 5,
+      "query": "What are the primary contributors to mass loss from the Antarctic ice sheet?",
+      "understanding": "Ocean heat content is a dominant driver of steric sea-level change, with significant contributions also coming from Greenland ice sheet mass loss, Antarctic ice sheet mass loss, glacier melt in the Himalayas and Andes, and thermal expansion of ocean water accounts for roughly 40% of observed sea-level rise since 1970.",
+      "evidence_texts": [
+        "Greenland ice sheet mass loss has accelerated since the 1990s, contributing ~0.7 mm/yr.",
+        "Antarctic ice sheet dynamics remain the largest uncertainty in long-term projections.",
+        "The mating habits of Antarctic krill are poorly understood."
+      ],
+      "evidence_topics": [
+        "sea_level",
+        "sea_level",
+        "noise"
+      ]
+    },
+    {
+      "turn": 6,
+      "query": "what are the primary drivers of sea-level rise over the last 50 years in terms of ocean heat content and ice sheet mass loss?",
+      "understanding": "Ocean heat content, Greenland ice sheet mass loss, and Antarctic ice sheet mass loss are significant drivers of sea-level rise over the last 50 years, with Greenland ice sheet mass loss accelerating since the 1990s.",
+      "evidence_texts": [
+        "Ocean heat content is a dominant driver of steric sea-level change.",
+        "Greenland ice sheet mass loss has accelerated since the 1990s, contributing ~0.7 mm/yr.",
+        "Antarctic ice sheet dynamics remain the largest uncertainty in long-term projections."
+      ],
+      "evidence_topics": [
+        "sea_level",
+        "sea_level",
+        "sea_level"
+      ]
+    },
+    {
+      "turn": 7,
+      "query": "What are the recent trends in Antarctic ice sheet mass loss?",
+      "understanding": "Ocean heat content, Greenland ice sheet mass loss, and Antarctic ice sheet mass loss are significant drivers of sea-level rise over the last 50 years, with Greenland ice sheet mass loss and Antarctic ice sheet mass loss both accelerating since the 1990s.",
+      "evidence_texts": [
+        "Greenland ice sheet mass loss has accelerated since the 1990s, contributing ~0.7 mm/yr.",
+        "Antarctic ice sheet dynamics remain the largest uncertainty in long-term projections.",
+        "The mating habits of Antarctic krill are poorly understood."
+      ],
+      "evidence_topics": [
+        "sea_level",
+        "sea_level",
+        "noise"
+      ]
+    },
+    {
+      "turn": 8,
+      "query": "What are the primary drivers of sea-level rise in the past 50 years, excluding ice sheet mass loss?",
+      "understanding": "Ocean heat content is a significant driver of sea-level rise over the last 50 years, but Greenland ice sheet mass loss and Antarctic ice sheet mass loss, both of which have accelerated since the 1990s, are also key contributors.",
+      "evidence_texts": [
+        "Greenland ice sheet mass loss has accelerated since the 1990s, contributing ~0.7 mm/yr.",
+        "Antarctic ice sheet dynamics remain the largest uncertainty in long-term projections.",
+        "Glacier melt in the Himalayas and Andes contributes a measurable fraction of sea-level rise."
+      ],
+      "evidence_topics": [
+        "sea_level",
+        "sea_level",
+        "sea_level"
+      ]
+    },
+    {
+      "turn": 9,
+      "query": "What are the contributions of ocean heat expansion and land ice mass loss to sea-level rise over the last 50 years?",
+      "understanding": "Ocean heat content, Greenland ice sheet mass loss, and Antarctic ice sheet mass loss are all significant contributors to sea-level rise over the last 50 years, with Greenland and Antarctica accelerating since the 1990s.",
+      "evidence_texts": [
+        "Greenland ice sheet mass loss has accelerated since the 1990s, contributing ~0.7 mm/yr.",
+        "Ocean heat content is a dominant driver of steric sea-level change.",
+        "Thermal expansion of ocean water accounts for roughly 40% of observed sea-level rise since 1970."
+      ],
+      "evidence_topics": [
+        "sea_level",
+        "sea_level",
+        "sea_level"
+      ]
+    },
+    {
+      "turn": 10,
+      "query": "What are the major drivers of mass loss in the Antarctic ice sheet?",
+      "understanding": "Ocean heat content, Greenland ice sheet mass loss, and Antarctic ice sheet mass loss are all significant contributors to sea-level rise over the last 50 years, with Greenland and Antarctica accelerating since the 1990s, and thermal expansion accounting for roughly 40% of observed sea-level rise since 1970.",
+      "evidence_texts": [
+        "Greenland ice sheet mass loss has accelerated since the 1990s, contributing ~0.7 mm/yr.",
+        "Antarctic ice sheet dynamics remain the largest uncertainty in long-term projections.",
+        "The mating habits of Antarctic krill are poorly understood."
+      ],
+      "evidence_topics": [
+        "sea_level",
+        "sea_level",
+        "noise"
+      ]
+    },
+    {
+      "turn": 11,
+      "query": "What are the key factors influencing Antarctic ice sheet mass loss over the last 50 years?",
+      "understanding": "Ocean heat content, Greenland ice sheet mass loss, and Antarctic ice sheet mass loss are all significant contributors to sea-level rise over the last 50 years, with Greenland and Antarctica accelerating since the 1990s, and thermal expansion accounting for roughly 40% of observed sea-level rise since 1970, and Antarctic ice sheet mass loss is influenced by factors such as climate change, ocean warming, and ice shelf collapse.",
+      "evidence_texts": [
+        "Greenland ice sheet mass loss has accelerated since the 1990s, contributing ~0.7 mm/yr.",
+        "Antarctic ice sheet dynamics remain the largest uncertainty in long-term projections.",
+        "The mating habits of Antarctic krill are poorly understood."
+      ],
+      "evidence_topics": [
+        "sea_level",
+        "sea_level",
+        "noise"
+      ]
+    },
+    {
+      "turn": 12,
+      "query": "What are the key factors driving Antarctic ice sheet mass loss since the 1990s?",
+      "understanding": "Ocean heat content, Greenland ice sheet mass loss, and Antarctic ice sheet mass loss are all significant contributors to sea-level rise over the last 50 years, with Greenland and Antarctica accelerating since the 1990s, and thermal expansion accounting for roughly 40% of observed sea-level rise since 1970, and Antarctic ice sheet mass loss is influenced by factors such as climate change, ocean warming, and ice shelf collapse, and is primarily driven by changes in ocean temperature and ice shelf collapse.",
+      "evidence_texts": [
+        "Greenland ice sheet mass loss has accelerated since the 1990s, contributing ~0.7 mm/yr.",
+        "Antarctic ice sheet dynamics remain the largest uncertainty in long-term projections.",
+        "The mating habits of Antarctic krill are poorly understood."
+      ],
+      "evidence_topics": [
+        "sea_level",
+        "sea_level",
+        "noise"
+      ]
+    },
+    {
+      "turn": 13,
+      "query": "What are the primary drivers of Antarctic ice sheet mass loss?",
+      "understanding": "Ocean heat, ice shelf collapse, and climate change are primary drivers of Antarctic ice sheet mass loss, with changes in ocean temperature and ice shelf collapse being particularly influential.",
+      "evidence_texts": [
+        "Greenland ice sheet mass loss has accelerated since the 1990s, contributing ~0.7 mm/yr.",
+        "Antarctic ice sheet dynamics remain the largest uncertainty in long-term projections.",
+        "The mating habits of Antarctic krill are poorly understood."
+      ],
+      "evidence_topics": [
+        "sea_level",
+        "sea_level",
+        "noise"
+      ]
+    },
+    {
+      "turn": 14,
+      "query": "What are the primary contributors to sea-level rise since 1970, excluding polar ice sheets?",
+      "understanding": "Ocean heat, ice shelf collapse, and climate change are primary drivers of Antarctic ice sheet mass loss, with changes in ocean temperature and ice shelf collapse being particularly influential, while Greenland ice sheet mass loss is also a significant contributor to sea-level rise.",
+      "evidence_texts": [
+        "Thermal expansion of ocean water accounts for roughly 40% of observed sea-level rise since 1970.",
+        "Greenland ice sheet mass loss has accelerated since the 1990s, contributing ~0.7 mm/yr.",
+        "Satellite altimetry since 1993 shows a global mean sea-level rise of 3.4 mm/yr."
+      ],
+      "evidence_topics": [
+        "sea_level",
+        "sea_level",
+        "sea_level"
+      ]
+    },
+    {
+      "turn": 15,
+      "query": "What are the main causes of ocean thermal expansion since 1970?",
+      "understanding": "Thermal expansion of ocean water accounts for roughly 40% of observed sea-level rise since 1970, with changes in ocean temperature being a significant driver.",
+      "evidence_texts": [
+        "Thermal expansion of ocean water accounts for roughly 40% of observed sea-level rise since 1970.",
+        "Ocean heat content is a dominant driver of steric sea-level change.",
+        "Flood insurance premiums in the US have risen sharply since 2020."
+      ],
+      "evidence_topics": [
+        "sea_level",
+        "sea_level",
+        "economics"
+      ]
+    },
+    {
+      "turn": 16,
+      "query": "What are the remaining 60% drivers of sea-level rise since 1970, excluding thermal expansion?",
+      "understanding": "Thermal expansion of ocean water accounts for roughly 40% of observed sea-level rise since 1970, with changes in ocean temperature being a significant driver, and the remaining 60% is attributed to other factors including glacier and ice sheet melting, land water storage, and possibly other geological processes.",
+      "evidence_texts": [
+        "Thermal expansion of ocean water accounts for roughly 40% of observed sea-level rise since 1970.",
+        "Satellite altimetry since 1993 shows a global mean sea-level rise of 3.4 mm/yr.",
+        "Glacier melt in the Himalayas and Andes contributes a measurable fraction of sea-level rise."
+      ],
+      "evidence_topics": [
+        "sea_level",
+        "sea_level",
+        "sea_level"
+      ]
+    },
+    {
+      "turn": 17,
+      "query": "What geological processes contribute to sea-level rise?",
+      "understanding": "Thermal expansion of ocean water accounts for approximately 40% of observed sea-level rise since 1970, while changes in ocean temperature, glacier and ice sheet melting, and possibly other geological processes contribute to the remaining 60%.",
+      "evidence_texts": [
+        "Glacier melt in the Himalayas and Andes contributes a measurable fraction of sea-level rise.",
+        "Groundwater depletion adds roughly 0.4 mm/yr to sea-level rise.",
+        "Thermal expansion of ocean water accounts for roughly 40% of observed sea-level rise since 1970."
+      ],
+      "evidence_topics": [
+        "sea_level",
+        "sea_level",
+        "sea_level"
+      ]
+    },
+    {
+      "turn": 18,
+      "query": "What geological processes contribute to the remaining 60% of sea-level rise since 1970, excluding thermal expansion and glacier/ice sheet melting?",
+      "understanding": "Thermal expansion of ocean water accounts for approximately 40% of observed sea-level rise since 1970, while changes in ocean temperature, glacier and ice sheet melting, and possibly groundwater depletion and other geological processes contribute to the remaining 60%.",
+      "evidence_texts": [
+        "Thermal expansion of ocean water accounts for roughly 40% of observed sea-level rise since 1970.",
+        "Glacier melt in the Himalayas and Andes contributes a measurable fraction of sea-level rise.",
+        "Greenland ice sheet mass loss has accelerated since the 1990s, contributing ~0.7 mm/yr."
+      ],
+      "evidence_topics": [
+        "sea_level",
+        "sea_level",
+        "sea_level"
+      ]
+    },
+    {
+      "turn": 19,
+      "query": "impacts of groundwater depletion on sea-level rise over the last 50 years",
+      "understanding": "Thermal expansion of ocean water accounts for approximately 40% of observed sea-level rise since 1970, while changes in ocean temperature, glacier and ice sheet melting, groundwater depletion, and possibly other geological processes contribute to the remaining 60%, with groundwater depletion adding roughly 0.4 mm/yr.",
+      "evidence_texts": [
+        "Groundwater depletion adds roughly 0.4 mm/yr to sea-level rise.",
+        "Glacier melt in the Himalayas and Andes contributes a measurable fraction of sea-level rise.",
+        "Thermal expansion of ocean water accounts for roughly 40% of observed sea-level rise since 1970."
+      ],
+      "evidence_topics": [
+        "sea_level",
+        "sea_level",
+        "sea_level"
+      ]
+    },
+    {
+      "turn": 20,
+      "query": "What are the other geological processes contributing to sea-level rise over the last 50 years?",
+      "understanding": "Thermal expansion of ocean water accounts for approximately 40% of observed sea-level rise since 1970, while changes in ocean temperature, glacier and ice sheet melting, groundwater depletion, and possibly other geological processes contribute to the remaining 60%, with groundwater depletion adding roughly 0.4 mm/yr.",
+      "evidence_texts": [
+        "Greenland ice sheet mass loss has accelerated since the 1990s, contributing ~0.7 mm/yr.",
+        "Glacier melt in the Himalayas and Andes contributes a measurable fraction of sea-level rise.",
+        "Groundwater depletion adds roughly 0.4 mm/yr to sea-level rise."
+      ],
+      "evidence_topics": [
+        "sea_level",
+        "sea_level",
+        "sea_level"
+      ]
+    },
+    {
+      "turn": 21,
+      "query": "What geological processes contribute to the remaining 60% of observed sea-level rise since 1970?",
+      "understanding": "Thermal expansion of ocean water accounts for approximately 40% of observed sea-level rise since 1970, while changes in ocean temperature, glacier and ice sheet melting, groundwater depletion, and possibly other geological processes contribute to the remaining 60%, with groundwater depletion adding roughly 0.4 mm/yr.",
+      "evidence_texts": [
+        "Thermal expansion of ocean water accounts for roughly 40% of observed sea-level rise since 1970.",
+        "Satellite altimetry since 1993 shows a global mean sea-level rise of 3.4 mm/yr.",
+        "Glacier melt in the Himalayas and Andes contributes a measurable fraction of sea-level rise."
+      ],
+      "evidence_topics": [
+        "sea_level",
+        "sea_level",
+        "sea_level"
+      ]
+    },
+    {
+      "turn": 22,
+      "query": "what geological processes contribute to remaining 60% of sea-level rise beyond thermal expansion and glacier/ice sheet melting",
+      "understanding": "Thermal expansion of ocean water accounts for approximately 40% of observed sea-level rise since 1970, while changes in ocean temperature, glacier and ice sheet melting, groundwater depletion, and possibly other geological processes contribute to the remaining 60%, with groundwater depletion adding roughly 0.4 mm/yr.",
+      "evidence_texts": [
+        "Thermal expansion of ocean water accounts for roughly 40% of observed sea-level rise since 1970.",
+        "Glacier melt in the Himalayas and Andes contributes a measurable fraction of sea-level rise.",
+        "Antarctic ice sheet dynamics remain the largest uncertainty in long-term projections."
+      ],
+      "evidence_topics": [
+        "sea_level",
+        "sea_level",
+        "sea_level"
+      ]
+    },
+    {
+      "turn": 23,
+      "query": "impacts of groundwater depletion on sea-level rise",
+      "understanding": "Thermal expansion of ocean water accounts for approximately 40% of observed sea-level rise since 1970, while changes in ocean temperature, glacier and ice sheet melting, groundwater depletion, and possibly other geological processes contribute to the remaining 60%, with groundwater depletion adding roughly 0.4 mm/yr, and glacier melt in the Himalayas and Andes is a measurable contributor.",
+      "evidence_texts": [
+        "Groundwater depletion adds roughly 0.4 mm/yr to sea-level rise.",
+        "Glacier melt in the Himalayas and Andes contributes a measurable fraction of sea-level rise.",
+        "Thermal expansion of ocean water accounts for roughly 40% of observed sea-level rise since 1970."
+      ],
+      "evidence_topics": [
+        "sea_level",
+        "sea_level",
+        "sea_level"
+      ]
+    },
+    {
+      "turn": 24,
+      "query": "What are the projected contributions of Antarctic ice sheet dynamics to sea-level rise over the next century?",
+      "understanding": "Thermal expansion of ocean water accounts for approximately 40% of observed sea-level rise since 1970, while changes in ocean temperature, glacier and ice sheet melting, groundwater depletion, and possibly other geological processes contribute to the remaining 60%, with groundwater depletion adding roughly 0.4 mm/yr, and glacier melt in the Himalayas and Andes is a measurable contributor, but the largest uncertainty remains the contribution of Antarctic ice sheet dynamics.",
+      "evidence_texts": [
+        "Antarctic ice sheet dynamics remain the largest uncertainty in long-term projections.",
+        "Greenland ice sheet mass loss has accelerated since the 1990s, contributing ~0.7 mm/yr.",
+        "Tide gauge records extend the observational baseline back to the 19th century."
+      ],
+      "evidence_topics": [
+        "sea_level",
+        "sea_level",
+        "sea_level"
+      ]
+    },
+    {
+      "turn": 25,
+      "query": "What are the current estimates of Antarctic ice sheet mass loss and its contribution to sea-level rise?",
+      "understanding": "Thermal expansion of ocean water accounts for approximately 40% of observed sea-level rise since 1970, while changes in ocean temperature, glacier and ice sheet melting, groundwater depletion, and possibly other geological processes contribute to the remaining 60%, with groundwater depletion adding roughly 0.4 mm/yr, and glacier melt in the Himalayas and Andes, as well as Greenland ice sheet mass loss (~0.7 mm/yr), are measurable contributors, but the largest uncertainty remains the current estimate and contribution of Antarctic ice sheet dynamics to sea-level rise.",
+      "evidence_texts": [
+        "Greenland ice sheet mass loss has accelerated since the 1990s, contributing ~0.7 mm/yr.",
+        "Antarctic ice sheet dynamics remain the largest uncertainty in long-term projections.",
+        "The mating habits of Antarctic krill are poorly understood."
+      ],
+      "evidence_topics": [
+        "sea_level",
+        "sea_level",
+        "noise"
+      ]
+    },
+    {
+      "turn": 26,
+      "query": "Recent studies on Antarctic ice sheet mass loss and its contribution to sea-level rise",
+      "understanding": "Thermal expansion of ocean water accounts for approximately 40% of observed sea-level rise since 1970, while changes in ocean temperature, glacier and ice sheet melting, groundwater depletion, and possibly other geological processes contribute to the remaining 60%, with groundwater depletion adding roughly 0.4 mm/yr, and glacier melt in the Himalayas and Andes, as well as Greenland ice sheet mass loss (~0.7 mm/yr), are measurable contributors, but the largest uncertainty remains the current estimate and contribution of Antarctic ice sheet dynamics to sea-level rise, with recent research suggesting significant ice sheet mass loss in Antarctica.",
+      "evidence_texts": [
+        "Greenland ice sheet mass loss has accelerated since the 1990s, contributing ~0.7 mm/yr.",
+        "Antarctic ice sheet dynamics remain the largest uncertainty in long-term projections.",
+        "The mating habits of Antarctic krill are poorly understood."
+      ],
+      "evidence_topics": [
+        "sea_level",
+        "sea_level",
+        "noise"
+      ]
+    },
+    {
+      "turn": 27,
+      "query": "Recent research on Antarctic ice sheet dynamics and its contribution to sea-level rise",
+      "understanding": "Thermal expansion of ocean water and changes in ocean temperature are known drivers of sea-level rise, while the largest uncertainty remains the contribution of Antarctic ice sheet dynamics, with recent research suggesting significant ice sheet mass loss in Antarctica.",
+      "evidence_texts": [
+        "Antarctic ice sheet dynamics remain the largest uncertainty in long-term projections.",
+        "Greenland ice sheet mass loss has accelerated since the 1990s, contributing ~0.7 mm/yr.",
+        "The mating habits of Antarctic krill are poorly understood."
+      ],
+      "evidence_topics": [
+        "sea_level",
+        "sea_level",
+        "noise"
+      ]
+    },
+    {
+      "turn": 28,
+      "query": "What are the recent scientific estimates of Antarctic ice sheet mass loss?",
+      "understanding": "Antarctic ice sheet dynamics remain the largest uncertainty in long-term projections, with recent research suggesting significant ice sheet mass loss in Antarctica.",
+      "evidence_texts": [
+        "Greenland ice sheet mass loss has accelerated since the 1990s, contributing ~0.7 mm/yr.",
+        "Antarctic ice sheet dynamics remain the largest uncertainty in long-term projections.",
+        "The mating habits of Antarctic krill are poorly understood."
+      ],
+      "evidence_topics": [
+        "sea_level",
+        "sea_level",
+        "noise"
+      ]
+    },
+    {
+      "turn": 29,
+      "query": "What are the primary contributors to sea-level rise since 1970?",
+      "understanding": "Greenland ice sheet mass loss has accelerated since the 1990s, contributing to sea-level rise, but the primary drivers remain uncertain, with Antarctic ice sheet dynamics being the largest uncertainty.",
+      "evidence_texts": [
+        "Thermal expansion of ocean water accounts for roughly 40% of observed sea-level rise since 1970.",
+        "Satellite altimetry since 1993 shows a global mean sea-level rise of 3.4 mm/yr.",
+        "Glacier melt in the Himalayas and Andes contributes a measurable fraction of sea-level rise."
+      ],
+      "evidence_topics": [
+        "sea_level",
+        "sea_level",
+        "sea_level"
+      ]
+    },
+    {
+      "turn": 30,
+      "query": "What are the key factors driving the acceleration of Greenland ice sheet mass loss since the 1990s?",
+      "understanding": "Greenland ice sheet mass loss has accelerated since the 1990s, contributing to sea-level rise, but the primary drivers remain uncertain, with Antarctic ice sheet dynamics and changes in the Greenland ice sheet itself being the largest uncertainties.",
+      "evidence_texts": [
+        "Greenland ice sheet mass loss has accelerated since the 1990s, contributing ~0.7 mm/yr.",
+        "Antarctic ice sheet dynamics remain the largest uncertainty in long-term projections.",
+        "Flood insurance premiums in the US have risen sharply since 2020."
+      ],
+      "evidence_topics": [
+        "sea_level",
+        "sea_level",
+        "economics"
+      ]
+    },
+    {
+      "turn": 31,
+      "query": "What are the dominant factors contributing to Antarctic ice sheet mass loss over the last 50 years?",
+      "understanding": "Greenland ice sheet mass loss has accelerated since the 1990s, contributing to sea-level rise, but the primary drivers remain uncertain, with Antarctic ice sheet dynamics and changes in the Greenland ice sheet itself being the largest uncertainties, and glacier melt in the Himalayas and Andes also contributes to sea-level rise.",
+      "evidence_texts": [
+        "Greenland ice sheet mass loss has accelerated since the 1990s, contributing ~0.7 mm/yr.",
+        "Antarctic ice sheet dynamics remain the largest uncertainty in long-term projections.",
+        "Ocean heat content is a dominant driver of steric sea-level change."
+      ],
+      "evidence_topics": [
+        "sea_level",
+        "sea_level",
+        "sea_level"
+      ]
+    },
+    {
+      "turn": 32,
+      "query": "What are the key ice sheet dynamics affecting Antarctic ice sheet mass loss?",
+      "understanding": "Antarctic ice sheet dynamics are the largest uncertainty in long-term sea-level rise projections, and changes in ice sheet dynamics and glacier melt in the Himalayas and Andes also contribute to sea-level rise.",
+      "evidence_texts": [
+        "Antarctic ice sheet dynamics remain the largest uncertainty in long-term projections.",
+        "Greenland ice sheet mass loss has accelerated since the 1990s, contributing ~0.7 mm/yr.",
+        "The mating habits of Antarctic krill are poorly understood."
+      ],
+      "evidence_topics": [
+        "sea_level",
+        "sea_level",
+        "noise"
+      ]
+    },
+    {
+      "turn": 33,
+      "query": "What are the main contributors to ocean heat content over the last 50 years?",
+      "understanding": "Antarctic ice sheet dynamics remain the largest uncertainty in long-term sea-level rise projections, while changes in ice sheet dynamics and glacier melt, as well as ocean heat content, contribute to sea-level rise.",
+      "evidence_texts": [
+        "Ocean heat content is a dominant driver of steric sea-level change.",
+        "Thermal expansion of ocean water accounts for roughly 40% of observed sea-level rise since 1970."
+      ],
+      "evidence_topics": [
+        "sea_level",
+        "sea_level"
+      ]
+    },
+    {
+      "turn": 34,
+      "query": "Recent ice sheet mass loss rates and contributions to sea-level rise from glaciers worldwide",
+      "understanding": "Greenland ice sheet mass loss has accelerated since the 1990s, contributing ~0.7 mm/yr, while ocean heat content and thermal expansion of ocean water account for roughly 40% and 60% of observed sea-level rise since 1970, respectively",
+      "evidence_texts": [
+        "Greenland ice sheet mass loss has accelerated since the 1990s, contributing ~0.7 mm/yr.",
+        "Antarctic ice sheet dynamics remain the largest uncertainty in long-term projections.",
+        "Glacier melt in the Himalayas and Andes contributes a measurable fraction of sea-level rise."
+      ],
+      "evidence_topics": [
+        "sea_level",
+        "sea_level",
+        "sea_level"
+      ]
+    },
+    {
+      "turn": 35,
+      "query": "drivers of sea-level rise from Antarctic ice sheet",
+      "understanding": "Greenland ice sheet mass loss has accelerated since the 1990s, contributing ~0.7 mm/yr, while ocean heat content and thermal expansion of ocean water account for roughly 40% and 60% of observed sea-level rise since 1970, respectively, and Antarctic ice sheet dynamics are the largest uncertainty in long-term projections.",
+      "evidence_texts": [
+        "Antarctic ice sheet dynamics remain the largest uncertainty in long-term projections.",
+        "Greenland ice sheet mass loss has accelerated since the 1990s, contributing ~0.7 mm/yr.",
+        "The mating habits of Antarctic krill are poorly understood."
+      ],
+      "evidence_topics": [
+        "sea_level",
+        "sea_level",
+        "noise"
+      ]
+    },
+    {
+      "turn": 36,
+      "query": "What are the primary contributors to the acceleration of Greenland ice sheet mass loss since the 1990s?",
+      "understanding": "Greenland ice sheet mass loss has accelerated since the 1990s, contributing ~0.7 mm/yr, while ocean heat content and thermal expansion of ocean water account for roughly 40% and 60% of observed sea-level rise since 1970, respectively, and Antarctic ice sheet dynamics are the largest uncertainty in long-term projections, and Greenland ice sheet dynamics may also be a significant contributor to recent sea-level rise.",
+      "evidence_texts": [
+        "Greenland ice sheet mass loss has accelerated since the 1990s, contributing ~0.7 mm/yr.",
+        "Antarctic ice sheet dynamics remain the largest uncertainty in long-term projections.",
+        "Flood insurance premiums in the US have risen sharply since 2020."
+      ],
+      "evidence_topics": [
+        "sea_level",
+        "sea_level",
+        "economics"
+      ]
+    },
+    {
+      "turn": 37,
+      "query": "What are the key drivers of sea-level rise in the Antarctic ice sheet?",
+      "understanding": "Greenland ice sheet mass loss has accelerated since the 1990s, contributing ~0.7 mm/yr, while ocean heat content and thermal expansion of ocean water account for roughly 40% and 60% of observed sea-level rise since 1970, respectively, and Antarctic ice sheet dynamics are the largest uncertainty in long-term projections.",
+      "evidence_texts": [
+        "Antarctic ice sheet dynamics remain the largest uncertainty in long-term projections.",
+        "Greenland ice sheet mass loss has accelerated since the 1990s, contributing ~0.7 mm/yr.",
+        "The mating habits of Antarctic krill are poorly understood."
+      ],
+      "evidence_topics": [
+        "sea_level",
+        "sea_level",
+        "noise"
+      ]
+    },
+    {
+      "turn": 38,
+      "query": "What are the specific mechanisms driving Antarctic ice sheet dynamics?",
+      "understanding": "Greenland ice sheet mass loss has accelerated since the 1990s, contributing ~0.7 mm/yr, while ocean heat content and thermal expansion of ocean water account for roughly 40% and 60% of observed sea-level rise since 1970, respectively, and Antarctic ice sheet dynamics, driven by factors such as ice shelf collapse and grounding line retreat, are a significant contributor to long-term sea-level rise projections.",
+      "evidence_texts": [
+        "Antarctic ice sheet dynamics remain the largest uncertainty in long-term projections.",
+        "Greenland ice sheet mass loss has accelerated since the 1990s, contributing ~0.7 mm/yr.",
+        "The mating habits of Antarctic krill are poorly understood."
+      ],
+      "evidence_topics": [
+        "sea_level",
+        "sea_level",
+        "noise"
+      ]
+    },
+    {
+      "turn": 39,
+      "query": "What are the key factors driving Antarctic ice sheet dynamics and contributing to long-term sea-level rise projections?",
+      "understanding": "Greenland ice sheet mass loss and ocean heat content and thermal expansion of ocean water are primary drivers of sea-level rise, while Antarctic ice sheet dynamics, driven by factors such as ice shelf collapse and grounding line retreat, are a significant contributor to long-term sea-level rise projections.",
+      "evidence_texts": [
+        "Antarctic ice sheet dynamics remain the largest uncertainty in long-term projections.",
+        "Greenland ice sheet mass loss has accelerated since the 1990s, contributing ~0.7 mm/yr.",
+        "The mating habits of Antarctic krill are poorly understood."
+      ],
+      "evidence_topics": [
+        "sea_level",
+        "sea_level",
+        "noise"
+      ]
+    },
+    {
+      "turn": 40,
+      "query": "What are the specific ice shelf collapse events that contributed to Antarctic ice sheet dynamics since 1970?",
+      "understanding": "Greenland ice sheet mass loss and ocean heat content and thermal expansion of ocean water are primary drivers of sea-level rise, while Antarctic ice sheet dynamics, driven by factors such as ice shelf collapse and grounding line retreat, are a significant contributor to long-term sea-level rise projections, with specific ice shelf collapse events since 1970 playing a key role.",
+      "evidence_texts": [
+        "Antarctic ice sheet dynamics remain the largest uncertainty in long-term projections.",
+        "Greenland ice sheet mass loss has accelerated since the 1990s, contributing ~0.7 mm/yr.",
+        "Thermal expansion of ocean water accounts for roughly 40% of observed sea-level rise since 1970."
+      ],
+      "evidence_topics": [
+        "sea_level",
+        "sea_level",
+        "sea_level"
+      ]
+    },
+    {
+      "turn": 41,
+      "query": "What are the specific ice shelf collapse events since 1970 that have contributed to sea-level rise projections?",
+      "understanding": "Greenland ice sheet mass loss, ocean heat content and thermal expansion of ocean water are primary drivers of sea-level rise, while specific ice shelf collapse events since 1970 and Antarctic ice sheet dynamics, driven by factors such as ice shelf collapse and grounding line retreat, are significant contributors to long-term sea-level rise projections.",
+      "evidence_texts": [
+        "Thermal expansion of ocean water accounts for roughly 40% of observed sea-level rise since 1970.",
+        "Antarctic ice sheet dynamics remain the largest uncertainty in long-term projections.",
+        "Greenland ice sheet mass loss has accelerated since the 1990s, contributing ~0.7 mm/yr."
+      ],
+      "evidence_topics": [
+        "sea_level",
+        "sea_level",
+        "sea_level"
+      ]
+    },
+    {
+      "turn": 42,
+      "query": "What are the major contributors to Antarctic ice sheet dynamics since 1970?",
+      "understanding": "Greenland ice sheet mass loss, ocean heat content and thermal expansion of ocean water are primary drivers of sea-level rise, while specific ice shelf collapse events since 1970 and Antarctic ice sheet dynamics, driven by factors such as ice shelf collapse and grounding line retreat, are significant contributors to long-term sea-level rise projections, with Antarctic ice sheet dynamics being the largest uncertainty in long-term projections.",
+      "evidence_texts": [
+        "Antarctic ice sheet dynamics remain the largest uncertainty in long-term projections.",
+        "Greenland ice sheet mass loss has accelerated since the 1990s, contributing ~0.7 mm/yr.",
+        "Thermal expansion of ocean water accounts for roughly 40% of observed sea-level rise since 1970."
+      ],
+      "evidence_topics": [
+        "sea_level",
+        "sea_level",
+        "sea_level"
+      ]
+    },
+    {
+      "turn": 43,
+      "query": "What are the main factors driving Antarctic ice sheet dynamics?",
+      "understanding": "Greenland ice sheet mass loss, ocean heat content, and thermal expansion of ocean water are primary drivers of sea-level rise, while specific ice shelf collapse events since 1970 and Antarctic ice sheet dynamics, driven by factors such as ice shelf collapse and grounding line retreat, are significant contributors to long-term sea-level rise projections, with Antarctic ice sheet dynamics being the largest uncertainty in long-term projections, and factors such as bed topography, ice shelf buttressing, and ocean warming are influencing its dynamics.",
+      "evidence_texts": [
+        "Antarctic ice sheet dynamics remain the largest uncertainty in long-term projections.",
+        "Greenland ice sheet mass loss has accelerated since the 1990s, contributing ~0.7 mm/yr.",
+        "The mating habits of Antarctic krill are poorly understood."
+      ],
+      "evidence_topics": [
+        "sea_level",
+        "sea_level",
+        "noise"
+      ]
+    },
+    {
+      "turn": 44,
+      "query": "What are the major ice shelf collapse events in Antarctica since 1970?",
+      "understanding": "Greenland ice sheet mass loss, ocean heat content, and thermal expansion of ocean water are primary drivers of sea-level rise, while specific ice shelf collapse events since 1970 and Antarctic ice sheet dynamics, driven by factors such as ice shelf collapse and grounding line retreat, are significant contributors to long-term sea-level rise projections, with Antarctic ice sheet dynamics being the largest uncertainty in long-term projections, and factors such as bed topography, ice shelf buttressing, and ocean warming are influencing its dynamics, and at least one major ice shelf collapse event in Antarctica has occurred since 1970.",
+      "evidence_texts": [
+        "Thermal expansion of ocean water accounts for roughly 40% of observed sea-level rise since 1970.",
+        "Greenland ice sheet mass loss has accelerated since the 1990s, contributing ~0.7 mm/yr.",
+        "Antarctic ice sheet dynamics remain the largest uncertainty in long-term projections."
+      ],
+      "evidence_topics": [
+        "sea_level",
+        "sea_level",
+        "sea_level"
+      ]
+    },
+    {
+      "turn": 45,
+      "query": "What are the major ice shelf collapse events in Antarctica since 1970?",
+      "understanding": "Greenland ice sheet mass loss, thermal expansion of ocean water, and specific ice shelf collapse events since 1970, particularly in Antarctica, are primary drivers of sea-level rise, while Antarctic ice sheet dynamics, driven by factors such as ice shelf collapse and grounding line retreat, is the largest uncertainty in long-term projections.",
+      "evidence_texts": [
+        "Thermal expansion of ocean water accounts for roughly 40% of observed sea-level rise since 1970.",
+        "Greenland ice sheet mass loss has accelerated since the 1990s, contributing ~0.7 mm/yr.",
+        "Antarctic ice sheet dynamics remain the largest uncertainty in long-term projections."
+      ],
+      "evidence_topics": [
+        "sea_level",
+        "sea_level",
+        "sea_level"
+      ]
+    },
+    {
+      "turn": 46,
+      "query": "What are the key ice shelf collapse events in Antarctica since 1970 that have contributed to sea-level rise?",
+      "understanding": "Greenland ice sheet mass loss, thermal expansion of ocean water, and specific ice shelf collapse events since 1970, particularly in Antarctica, are primary drivers of sea-level rise, while Antarctic ice sheet dynamics, driven by factors such as ice shelf collapse and grounding line retreat, is the largest uncertainty in long-term projections.",
+      "evidence_texts": [
+        "Thermal expansion of ocean water accounts for roughly 40% of observed sea-level rise since 1970.",
+        "Greenland ice sheet mass loss has accelerated since the 1990s, contributing ~0.7 mm/yr.",
+        "Satellite altimetry since 1993 shows a global mean sea-level rise of 3.4 mm/yr."
+      ],
+      "evidence_topics": [
+        "sea_level",
+        "sea_level",
+        "sea_level"
+      ]
+    },
+    {
+      "turn": 47,
+      "query": "What are the key factors driving Antarctic ice sheet dynamics?",
+      "understanding": "Greenland ice sheet mass loss, thermal expansion of ocean water, and specific ice shelf collapse events since 1970 are primary drivers of sea-level rise, while Antarctic ice sheet dynamics, driven by factors such as ice shelf collapse and grounding line retreat, is the largest uncertainty in long-term projections, with recent studies suggesting changes in ocean currents and ice shelf geometry are key drivers.",
+      "evidence_texts": [
+        "Antarctic ice sheet dynamics remain the largest uncertainty in long-term projections.",
+        "Greenland ice sheet mass loss has accelerated since the 1990s, contributing ~0.7 mm/yr.",
+        "The mating habits of Antarctic krill are poorly understood."
+      ],
+      "evidence_topics": [
+        "sea_level",
+        "sea_level",
+        "noise"
+      ]
+    },
+    {
+      "turn": 48,
+      "query": "Recent Antarctic ice sheet grounding line retreat and ice shelf collapse events since 1970",
+      "understanding": "Greenland ice sheet mass loss, thermal expansion of ocean water, and specific ice shelf collapse events since 1970 are primary drivers of sea-level rise, while Antarctic ice sheet dynamics, driven by factors such as ice shelf collapse, grounding line retreat, changes in ocean currents, and ice shelf geometry, is the largest uncertainty in long-term projections.",
+      "evidence_texts": [
+        "Antarctic ice sheet dynamics remain the largest uncertainty in long-term projections.",
+        "Greenland ice sheet mass loss has accelerated since the 1990s, contributing ~0.7 mm/yr.",
+        "Thermal expansion of ocean water accounts for roughly 40% of observed sea-level rise since 1970."
+      ],
+      "evidence_topics": [
+        "sea_level",
+        "sea_level",
+        "sea_level"
+      ]
+    },
+    {
+      "turn": 49,
+      "query": "What are the specific ice shelf collapse events in Antarctica since 1970?",
+      "understanding": "Greenland ice sheet mass loss, thermal expansion of ocean water, and specific ice shelf collapse events since 1970 are primary drivers of sea-level rise, while Antarctic ice sheet dynamics, driven by factors such as ice shelf collapse, grounding line retreat, changes in ocean currents, and ice shelf geometry, is the largest uncertainty in long-term projections, with recent events such as the Larsen B collapse in 2002 contributing significantly.",
+      "evidence_texts": [
+        "Thermal expansion of ocean water accounts for roughly 40% of observed sea-level rise since 1970.",
+        "Greenland ice sheet mass loss has accelerated since the 1990s, contributing ~0.7 mm/yr.",
+        "Antarctic ice sheet dynamics remain the largest uncertainty in long-term projections."
+      ],
+      "evidence_topics": [
+        "sea_level",
+        "sea_level",
+        "sea_level"
+      ]
+    },
+    {
+      "turn": 50,
+      "query": "What are the specific ice shelf collapse events since 1970 that have contributed to sea-level rise?",
+      "understanding": "Greenland ice sheet mass loss, thermal expansion of ocean water, and specific ice shelf collapse events such as the Larsen B collapse in 2002 are primary drivers of sea-level rise over the last 50 years.",
+      "evidence_texts": [
+        "Thermal expansion of ocean water accounts for roughly 40% of observed sea-level rise since 1970.",
+        "Greenland ice sheet mass loss has accelerated since the 1990s, contributing ~0.7 mm/yr.",
+        "Satellite altimetry since 1993 shows a global mean sea-level rise of 3.4 mm/yr."
+      ],
+      "evidence_topics": [
+        "sea_level",
+        "sea_level",
+        "sea_level"
+      ]
+    },
+    {
+      "turn": 51,
+      "query": "What is the current rate of Antarctic ice sheet mass loss?",
+      "understanding": "Greenland ice sheet mass loss, thermal expansion of ocean water, and specific ice shelf collapse events are primary drivers of sea-level rise over the last 50 years, with Antarctic ice sheet dynamics remaining a major uncertainty.",
+      "evidence_texts": [
+        "Greenland ice sheet mass loss has accelerated since the 1990s, contributing ~0.7 mm/yr.",
+        "Antarctic ice sheet dynamics remain the largest uncertainty in long-term projections.",
+        "The mating habits of Antarctic krill are poorly understood."
+      ],
+      "evidence_topics": [
+        "sea_level",
+        "sea_level",
+        "noise"
+      ]
+    },
+    {
+      "turn": 52,
+      "query": "Drivers of Antarctic ice sheet dynamics",
+      "understanding": "Greenland ice sheet mass loss, thermal expansion of ocean water, and specific ice shelf collapse events are primary drivers of sea-level rise over the last 50 years, with Antarctic ice sheet dynamics being a major uncertainty, and its current contribution to sea-level rise remaining poorly understood.",
+      "evidence_texts": [
+        "Antarctic ice sheet dynamics remain the largest uncertainty in long-term projections.",
+        "Greenland ice sheet mass loss has accelerated since the 1990s, contributing ~0.7 mm/yr.",
+        "The mating habits of Antarctic krill are poorly understood."
+      ],
+      "evidence_topics": [
+        "sea_level",
+        "sea_level",
+        "noise"
+      ]
+    },
+    {
+      "turn": 53,
+      "query": "What are the recent studies on Antarctic ice sheet dynamics contributing to sea-level rise?",
+      "understanding": "Greenland ice sheet mass loss and thermal expansion of ocean water are primary drivers of sea-level rise over the last 50 years, with Antarctic ice sheet dynamics being a major uncertainty and its current contribution to sea-level rise remaining poorly understood, but recent studies suggest it may be contributing more than previously thought.",
+      "evidence_texts": [
+        "Antarctic ice sheet dynamics remain the largest uncertainty in long-term projections.",
+        "Greenland ice sheet mass loss has accelerated since the 1990s, contributing ~0.7 mm/yr.",
+        "The mating habits of Antarctic krill are poorly understood."
+      ],
+      "evidence_topics": [
+        "sea_level",
+        "sea_level",
+        "noise"
+      ]
+    },
+    {
+      "turn": 54,
+      "query": "What are the recent contributions of Antarctic ice sheet dynamics to sea-level rise?",
+      "understanding": "Recent studies suggest that Antarctic ice sheet dynamics may be contributing more than previously thought to sea-level rise, although its current contribution remains poorly understood.",
+      "evidence_texts": [
+        "Antarctic ice sheet dynamics remain the largest uncertainty in long-term projections.",
+        "Greenland ice sheet mass loss has accelerated since the 1990s, contributing ~0.7 mm/yr.",
+        "The mating habits of Antarctic krill are poorly understood."
+      ],
+      "evidence_topics": [
+        "sea_level",
+        "sea_level",
+        "noise"
+      ]
+    },
+    {
+      "turn": 55,
+      "query": "What are the primary drivers of sea-level rise over the last 50 years, specifically in Antarctica?",
+      "understanding": "Recent studies suggest that Antarctic ice sheet dynamics may be a significant contributor to sea-level rise, although its current contribution remains poorly understood and warrants further investigation.",
+      "evidence_texts": [
+        "Glacier melt in the Himalayas and Andes contributes a measurable fraction of sea-level rise.",
+        "Groundwater depletion adds roughly 0.4 mm/yr to sea-level rise.",
+        "Thermal expansion of ocean water accounts for roughly 40% of observed sea-level rise since 1970."
+      ],
+      "evidence_topics": [
+        "sea_level",
+        "sea_level",
+        "sea_level"
+      ]
+    },
+    {
+      "turn": 56,
+      "query": "What are the current estimates of Antarctic ice sheet contribution to sea-level rise since 1970?",
+      "understanding": "Recent studies suggest that Antarctic ice sheet dynamics may be a significant contributor to sea-level rise, although its current contribution remains poorly understood and warrants further investigation, with estimates suggesting a significant impact over the last 50 years.",
+      "evidence_texts": [
+        "Antarctic ice sheet dynamics remain the largest uncertainty in long-term projections.",
+        "Thermal expansion of ocean water accounts for roughly 40% of observed sea-level rise since 1970.",
+        "Greenland ice sheet mass loss has accelerated since the 1990s, contributing ~0.7 mm/yr."
+      ],
+      "evidence_topics": [
+        "sea_level",
+        "sea_level",
+        "sea_level"
+      ]
+    },
+    {
+      "turn": 57,
+      "query": "What are the major contributors to sea-level rise in Antarctica over the last 50 years?",
+      "understanding": "Thermal expansion of ocean water and Greenland ice sheet mass loss are likely secondary drivers, but Antarctic ice sheet dynamics appear to be a significant contributor to sea-level rise over the last 50 years, with its current contribution remaining poorly understood.",
+      "evidence_texts": [
+        "Glacier melt in the Himalayas and Andes contributes a measurable fraction of sea-level rise.",
+        "Groundwater depletion adds roughly 0.4 mm/yr to sea-level rise.",
+        "Thermal expansion of ocean water accounts for roughly 40% of observed sea-level rise since 1970."
+      ],
+      "evidence_topics": [
+        "sea_level",
+        "sea_level",
+        "sea_level"
+      ]
+    },
+    {
+      "turn": 58,
+      "query": "Antarctic ice sheet contribution to sea level rise over past 50 years research",
+      "understanding": "Thermal expansion of ocean water and Greenland ice sheet mass loss are likely secondary drivers, but Antarctic ice sheet dynamics are a significant contributor to sea-level rise over the last 50 years, with its current contribution remaining poorly understood.",
+      "evidence_texts": [
+        "Antarctic ice sheet dynamics remain the largest uncertainty in long-term projections.",
+        "Greenland ice sheet mass loss has accelerated since the 1990s, contributing ~0.7 mm/yr.",
+        "The mating habits of Antarctic krill are poorly understood."
+      ],
+      "evidence_topics": [
+        "sea_level",
+        "sea_level",
+        "noise"
+      ]
+    },
+    {
+      "turn": 59,
+      "query": "What are the current long-term projections of Antarctic ice sheet mass loss contribution to sea-level rise?",
+      "understanding": "Antarctic ice sheet dynamics are a significant contributor to sea-level rise over the last 50 years, with its current contribution remaining poorly understood, and its future contribution is projected to significantly impact long-term sea-level rise.",
+      "evidence_texts": [
+        "Antarctic ice sheet dynamics remain the largest uncertainty in long-term projections.",
+        "Greenland ice sheet mass loss has accelerated since the 1990s, contributing ~0.7 mm/yr.",
+        "The mating habits of Antarctic krill are poorly understood."
+      ],
+      "evidence_topics": [
+        "sea_level",
+        "sea_level",
+        "noise"
+      ]
+    }
+  ]
+}

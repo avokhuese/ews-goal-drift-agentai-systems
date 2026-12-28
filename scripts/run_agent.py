@@ -100,8 +100,8 @@ def main():
     loop = AgentLoop(retriever, embedder, llm, agent_cfg)
 
     if not args.quiet:
-        print(f"[run_agent] backend={llm.__class__.__name__} goal='{original_goal[:60]}...'")
-        print(f"[run_agent] max_turns={max_turns} top_k={top_k} seed={seed}")
+        print(f"[run_agent] backend={llm.__class__.__name__} model={llm.model} goal='{original_goal[:60]}...'")
+        print(f"[run_agent] max_turns={max_turns} top_k={top_k} seed={llm.seed}")
 
     ep = loop.run(original_goal, max_turns=max_turns)
 
@@ -112,11 +112,9 @@ def main():
     payload = {
         "original_goal": ep.original_goal,
         "config": {
-            "backend": backend,
+            **llm.settings(),
             "max_turns": max_turns,
             "top_k": top_k,
-            "drift_pressure": drift_pressure,
-            "seed": seed,
             "embed_backend": embedder.backend,
             "corpus": args.corpus,
             "goal_topic": goal_topic,

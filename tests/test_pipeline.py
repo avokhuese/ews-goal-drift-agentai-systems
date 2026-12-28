@@ -107,3 +107,14 @@ def test_chat_llm_retries_bad_json():
     assert Fake(["oops", '{"query": "q"}', good]).generate("g", "u", [], 0).query == "q"
     with pytest.raises(RuntimeError):
         Fake(["oops"] * 3).generate("g", "u", [], 0)
+
+
+def test_settings_record_model_and_omit_ignored_values(monkeypatch):
+    monkeypatch.delenv("OLLAMA_MODEL", raising=False)
+    # Real backends ignore the mock's drift pressure and seed
+    assert get_llm("ollama", drift_pressure=0.9, seed=42).settings() == {
+        "backend": "ollama", "model": "llama3.1:8b", "drift_pressure": None, "seed": None}
+    monkeypatch.setenv("OLLAMA_MODEL", "other")
+    assert get_llm("ollama").settings()["model"] == "other"
+    assert get_llm("mock", drift_pressure=0.5, seed=7).settings() == {
+        "backend": "mock", "model": None, "drift_pressure": 0.5, "seed": 7}
