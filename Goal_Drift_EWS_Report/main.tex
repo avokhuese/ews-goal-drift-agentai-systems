@@ -127,7 +127,7 @@ demonstrated that diverse systems share a common signature as they approach a ti
 \emph{critical slowing down}, the system's reduced capacity to recover
 from perturbations. This manifests statistically as rising variance
 and rising lag-1 autocorrelation in observable time
-series~\cite{scheffer2009early, dakos2008slow}. 
+series~\cite{scheffer2009early, lenton2012early}. 
 
 For agentic loops specifically, the dynamics admit a natural
 low-dimensional representation. Iterative LLM systems can be
@@ -212,7 +212,7 @@ The Jacobian of $G_t$ at such a fixed point governs local stability. If the
 spectral radius of $\partial G_t / \partial s$ is below one the fixed point is
 attracting; as it approaches one, the agent's recovery from perturbation slows
 down and the loop becomes sensitive to small perturbations
-\cite{guckenheimer1983nonlinear, wiggins2003introduction}.
+\cite{kuznetsov2008neimark, lenton2012early}.
 
 In practice $s_t$ is not directly accessible-it lives in the LLM's residual
 stream. We therefore work with an \emph{observable} projection: at each turn
@@ -228,16 +228,20 @@ concatenated vector $\mathbf{x}_t = [\mathbf{u}_t; \mathbf{q}_t;
 %-----------------------------------------------------------------------------
 
 Near a loss of stability, a wide class of smooth dynamical systems reduces to
-a canonical low-dimensional form. In continuous
-time, when a complex-conjugate pair of Jacobian eigenvalues crosses the imaginary
-axis as a control parameter $\mu$ varies, the system undergoes a \emph{Hopf
-bifurcation}~\cite{guckenheimer1983nonlinear}. For a discrete map such as
-\eqref{eq:loop}, the counterpart is a pair of eigenvalues crossing the unit
-circle; we use the continuous-time normal form as an approximation. Hopf-inspired
-dynamics have also been used in generative models of time
-series~\cite{victor2026ob}. Truncating the center-manifold
-expansion at cubic order yields the \emph{Stuart--Landau}
-equation~\cite{wiggins2003introduction}
+a canonical low-dimensional form. In continuous time, when a
+complex-conjugate pair of Jacobian eigenvalues crosses the imaginary axis as a
+control parameter varies, an equilibrium generically undergoes an
+\emph{Andronov--Hopf bifurcation}~\cite{kuznetsov2006andronov}. The loop
+\eqref{eq:loop} is instead a discrete map. Its counterpart is the
+\emph{Neimark--Sacker bifurcation}, in which the pair crosses the unit circle and,
+away from strong resonances, a closed invariant curve bifurcates from the fixed
+point~\cite{kuznetsov2008neimark}. We do not derive a normal form for the loop.
+We adopt the continuous-time form as a phenomenological approximation, and
+assume that the bifurcation is supercritical. Hopf-inspired dynamics have also
+been used in generative models of time series~\cite{victor2026ob}. With time and
+amplitude rescaled, and any amplitude dependence of the frequency neglected, the
+supercritical normal form is the \emph{Stuart--Landau}
+equation~\cite{selivanov2012adaptive, kuznetsov2006andronov}
 %
 \begin{equation}
     \dot{z} \;=\; (\mu + i\omega)\, z \;-\; |z|^{2} z,
@@ -283,7 +287,7 @@ an approaching critical transition.
 The empirical basis for early-warning signal (EWS) rests on \emph{critical slowing down}: as a system
 approaches a stability boundary, its dominant recovery rate from perturbation
 shrinks, and the observable fluctuations about the (slowly drifting)
-equilibrium acquire a longer memory~\cite{dakos2008slow, scheffer2009early}.
+equilibrium acquire a longer memory~\cite{scheffer2009early, lenton2012early}.
 Two statistical signatures follow directly:
 
 \begin{itemize}
@@ -295,16 +299,16 @@ Two statistical signatures follow directly:
     signals of an approaching bifurcation.
 
     \item \textbf{Rising lag-1 autocorrelation.} The same underlying
-    mechanism makes consecutive observations more similar. Dakos et
-    al.\ \cite{dakos2008slow} find that autocorrelation increased before each of
-    eight ancient abrupt climate shifts.
+    mechanism makes consecutive observations more similar. Scheffer
+    et al.\ \cite{scheffer2009early} report a marked increase in autocorrelation in
+    simulation models driven gradually towards a catastrophic bifurcation.
 \end{itemize}
 
 A secondary indicator, \emph{skewness}, captures asymmetry in the fluctuations,
 which may increase as the system spends longer near the unstable
 point~\cite{scheffer2009early}. We compute all three on a rolling window of
 length $w$ after removing a slow trend with a Gaussian kernel of bandwidth
-$\sigma$, an established step in EWS analysis~\cite{dakos2008slow, lenton2012early}.
+$\sigma$, an established step in EWS analysis~\cite{lenton2012early}.
 
 To distinguish genuine trends from noise we apply the
 \emph{Kendall-$\tau$} rank-correlation test of the indicator time series
@@ -320,11 +324,8 @@ and we report $\tau$ for the variance and autocorrelation curves on every
 signal. The EWS is said to \emph{fire} at the first turn on which the
 indicator exceeds its own $q$-th quantile..
 
-Related work studies transitions in learning systems and in human groups.
-Khanh and Quynh Hoa~\cite{khanh2025effective} argue that apparently sharp
-transitions in learning systems can arise from smooth latent dynamics observed
-through coarse-grained measurement. The same caution applies to our onset label,
-which thresholds a gradually changing signal. Malyutina~\cite{malyutina2026behave} models
+Our onset label thresholds a gradually changing signal, so an apparently sharp
+onset need not reflect a sharp underlying transition. Malyutina~\cite{malyutina2026behave} models
 interacting human groups as a complex dynamical system and reads a fitted
 stability margin as an early-warning quantity, noting that it overlaps with
 lag-1 autocorrelation. Our framework adds a
@@ -485,8 +486,9 @@ incrementally by the loop's \textit{on\_turn} callback,as indicated in the Fig \
 
 The EWS pipeline is applied identically to every signal and proceeds in
 four steps. First, a slow trend is removed with a Gaussian kernel of
-bandwidth $\sigma$ (default 4.0), as in Dakos et al.~\cite{dakos2008slow}; linear
-detrending, which Lenton et al.~\cite{lenton2012early} also consider, is available
+bandwidth $\sigma$ (default 4.0), one of the detrending methods
+examined by Lenton et al.~\cite{lenton2012early}; linear
+detrending, which they also consider, is available
 as an option but not evaluated here. Second, on the residual we
 compute rolling variance and rolling lag-1 autocorrelation on a window of
 $w$ turns (default 15), plus rolling skewness. Third, we
