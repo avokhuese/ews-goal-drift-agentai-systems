@@ -553,8 +553,8 @@ with tab_phase:
         )
         st.caption(
             "Left: PCA of per-turn understanding/query/evidence embeddings. "
-            "Right: estimated Stuart–Landau μ(t) = r'/r + r². A sign change "
-            "(μ crossing 0) anticipates the drift."
+            "Right: estimated Stuart–Landau μ(t) = r'/r + r². Its sign "
+            "reflects the spread of the trajectory and does not indicate drift."
         )
         c1, c2 = st.columns(2)
         r = radial_amplitude(st.session_state.Z)

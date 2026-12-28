@@ -3,7 +3,8 @@ Estimate the effective Stuart–Landau parameter mu(t) from a 2D trajectory.
 
 For a Stuart–Landau oscillator, r' = mu r - r^3, so
    mu_hat(t) ≈ r'(t)/r(t) + r(t)^2.
-A sign change of mu_hat indicates the onset of a limit cycle (drift).
+In theory mu changes sign at the onset of a limit cycle. On the mock agent the sign
+of mu_hat reflects the spread of the trajectory and does not indicate drift.
 """
 
 import numpy as np

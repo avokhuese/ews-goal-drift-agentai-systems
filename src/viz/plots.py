@@ -58,7 +58,7 @@ def plot_mu_estimate(mu: np.ndarray, save_path: str, drift_onset: int = None):
         ax.axvline(drift_onset, color="red", ls="--", alpha=0.6)
     ax.set_xlabel("turn")
     ax.set_ylabel(r"$\hat{\mu}(t)$")
-    ax.set_title("Estimated Stuart–Landau parameter (sign change ⇒ critical transition)")
+    ax.set_title("Estimated Stuart–Landau parameter")
     ax.grid(alpha=0.3)
     plt.tight_layout()
     plt.savefig(save_path, dpi=150)

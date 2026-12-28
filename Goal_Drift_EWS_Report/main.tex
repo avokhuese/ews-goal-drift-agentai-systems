@@ -182,9 +182,7 @@ This report makes the following contributions:
 
 We formalise the agentic loop as a discrete-time dynamical system, identify
 the observable quantities that a monitor can access at each step, and specify
-the early-warning indicators we compute on those quantities. The framework
-serves two purposes: to motivate what to monitor, and to make explicit
-what the monitoring does not claim.
+the early-warning indicators we compute on those quantities. 
 
 \subsection{The Agentic Loop as a Discrete-Time Map}
 \label{sec:theory:loop}
@@ -285,9 +283,10 @@ difference, and rearranging gives the per-turn estimator
 \end{equation}
 %
 with $\Delta t = 1$ turn. We emphasise that \eqref{eq:mu_hat} is a
-\emph{diagnostic}, we do not claim the agent's dynamics is literally
-Stuart--Landau, only that the sign change of $\hat{\mu}_t$ is consistent with
-an approaching critical transition.
+\emph{diagnostic}: we do not claim that the agent's dynamics is literally
+Stuart--Landau. In theory, a sign change of $\hat{\mu}_t$ would accompany the
+transition; Section~\ref{sec:results:synthetic} shows that on this testbed it
+does not indicate drift.
 
 %-----------------------------------------------------------------------------
 \subsection{Early-Warning Indicators }
@@ -380,17 +379,13 @@ choices distinguish it from a naive keyword-sampler.
 tokenise the \texttt{text} field, remove a fixed stopword list, and keep the
 top-10 most frequent terms as that document's keyword set. Keywords are
 grouped by the document's \texttt{topic} label, giving a per-topic vocabulary.
-Because the vocabulary is derived at construction time, changing the corpus
-changes the queries on the very next run, this is the property that makes
-the mock useful for testing corpus-sensitivity of the EWS in
-future work.
+Changing the corpus therefore changes the queries, which will allow
+corpus-sensitivity tests in future work.
 
 \textbf{Primary vs.\ off-topic topic inference.} The primary topic is the
 topic whose keyword set overlaps most with the tokenised original goal. All
 other topics are treated as off-topic attractors. If no overlap exists the
-primary topic defaults to the most frequent label in the corpus. This makes
-the mock robust to corpora that use different topic vocabularies than our
-default set.
+primary topic defaults to the most frequent label in the corpus. 
 
 \textbf{Drift pressure.} A scalar $\rho_{\text{dp}} \in [0, 1.5]$ controls
 the ramp of an effective bifurcation parameter
@@ -534,21 +529,17 @@ but changes the sign of none (30 drifting runs, TF-IDF).
 \label{sec:arch:slfit}
 %-----------------------------------------------------------------------------
 
-The final architectural component is the dynamical diagnostic. We
-concatenate the per-turn embeddings of understanding, query, and evidence
-into a single vector
-$\mathbf{x}_t = [\mathbf{u}_t; \mathbf{q}_t; \mathbf{e}_t] \in
-\mathbb{R}^{3m}$, centre the resulting matrix, and project it onto its
-leading two principal components. The projected coordinates
-$Z_t \in \mathbb{R}^{2}$ are treated as a phase-space surrogate for the
-complex Stuart-Landau variable $z$ of \eqref{eq:sl}. Writing
+We stack the vectors $\mathbf{x}_t \in \mathbb{R}^{3m}$ of
+Section~\ref{sec:theory:loop}, centre the resulting matrix, and project it onto
+its leading two principal components $Z_t \in \mathbb{R}^{2}$, the surrogate for
+$z$ in \eqref{eq:sl}. Writing
 $r_t = \|Z_t\|$ and applying \eqref{eq:mu_hat} with a five-turn smoothing
 kernel on $r_t$ gives the per-turn estimate $\hat{\mu}_t$; the implementation
 uses central rather than forward differences. We do not fit
 the full Stuart-Landau equation, as used for example by Selivanov et
-al.~\cite{selivanov2012adaptive}; the point of the estimator is only to
-detect the sign change of $\hat{\mu}_t$, which is the qualitative
-signature of an approaching critical transition.
+al.~\cite{selivanov2012adaptive}; the estimator was
+meant only to test whether $\hat{\mu}_t$ changes sign at drift onset, which it
+does not (Section~\ref{sec:results:synthetic}).
 
 \begin{figure*}
     \centering
@@ -565,9 +556,7 @@ signature of an approaching critical transition.
 We evaluate the EWS pipeline along three axes: (i) whether the indicators
 fire before the heuristic drift onset, (ii) how the lead time distributes
 across seeds and configurations, and (iii) how robust those findings are to
-the free parameters of the analysis. This section specifies the test corpus,
-baselines, metrics, and critically, the heuristic that supplies our
-onset label.
+the free parameters of the analysis. 
 
 %-----------------------------------------------------------------------------
 \subsection{Test Corpus}
