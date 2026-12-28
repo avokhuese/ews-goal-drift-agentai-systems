@@ -34,7 +34,8 @@
 %
 \begin{document}
 %
-\title{Early-Warning Signals for Critical Transitions in Agentic AI Systems}
+\title{Early-Warning Signals for Critical Transitions in Agentic AI Systems:\\
+A Negative Result on a Controlled Testbed}
 %
 %\titlerunning{Abbreviated paper title}
 % If the paper title is too long for the running head, you can set
@@ -415,19 +416,14 @@ punctuation and stopwords removed, and default
 $k_1 = 1.5$, $b = 0.75$. Up to $k$ documents that share at least one word with
 the query are returned with their \texttt{topic} labels, which the signal
 extractors use downstream. With $k = 3$, a turn returns two documents in about
-$70\%$ of cases and three in about $24\%$. Because
-BM25 is a bag-of-words model, retrieval behaviour is fully determined by the
-corpus and the query string, which makes the retrieval layer reproducible
-under a fixed seed.
+$70\%$ of cases and three in about $24\%$. Retrieval is fully determined by the corpus and the query.
 
 \textbf{Embedding.} The default embedder is TF-IDF fitted on the corpus
 plus the goal, which is deterministic, dependency-light, and interpretable.
 An optional sentence-transformers backend (\texttt{all-MiniLM-L6-v2}) is
 selectable through environment variable and is used for the embedding-backend
 ablation. All semantic similarities in the
-pipeline are cosine similarities between L2-normalised embeddings; the
-convention is $1 - \cos$ everywhere so that distance is monotonically
-increasing with semantic dissimilarity.
+pipeline are cosine similarities, reported as the distance $1 - \cos$.
 
 %-----------------------------------------------------------------------------
 \subsection{Per-Turn Signal Extractors}
@@ -444,8 +440,7 @@ are extracted (Table~\ref{tab:signals}). The set was chosen so that each
 signal corresponds to a distinct, falsifiable hypothesis about how drift
 manifests observably: as semantic divergence from the goal, as increased
 exploration, as rising evidence ambiguity, as unstable query dynamics, or
-as a topic shift in the retrieval stream. Together they form the input
-to the EWS pipeline; a signal that carries no precursor
+as a topic shift in the retrieval stream. A signal that carries no precursor
 information should show a Kendall-$\tau$ near zero on average, although single
 episodes scatter widely and a trend can arise without drift
 (Section~\ref{sec:results:seeds}).

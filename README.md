@@ -1,4 +1,4 @@
-# Early-Warning Signals for Critical Transitions in Agentic AI Systems
+# Early-Warning Signals for Critical Transitions in Agentic AI Systems: A Negative Result on a Controlled Testbed
 
 ## Project Summary
 
