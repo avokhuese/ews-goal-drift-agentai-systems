@@ -100,6 +100,10 @@ python scripts/run_ews.py --episode ep.json
 python scripts/report_stats.py   # also writes results/metrics/report_*.csv
 ```
 
+The TF-IDF vs. `all-MiniLM-L6-v2` comparison needs `sentence-transformers` (the
+model is downloaded on first use) and is skipped if the package is not installed.
+If it hangs on the CPU, set `OMP_NUM_THREADS=1`.
+
 ## Tests
 
 ```bash

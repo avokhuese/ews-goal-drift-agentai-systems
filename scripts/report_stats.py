@@ -3,8 +3,9 @@
 Compute every number quoted in Goal_Drift_EWS_Report from the current code.
 
 Reads the metrics written by run_ews.py for the representative episode, runs the
-mock agent over many seeds, and prints the results; the multi-seed tables are
-also saved as CSV under <results>/metrics/.
+mock agent over many seeds, and prints the results; the multi-seed tables and the
+embedder comparison are also saved as CSV under <results>/metrics/. The embedder
+comparison needs sentence-transformers and is skipped if it is not installed.
 """
 import argparse
 import json
@@ -13,11 +14,13 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / "scripts"))
 
 import numpy as np
 import pandas as pd
 from scipy.stats import mannwhitneyu
 
+from run_ews import load_episode, recorded_goal_topic
 from src.agent.llm import get_llm
 from src.agent.loop import AgentLoop
 from src.dynamical.projection import project_trajectory
@@ -34,6 +37,28 @@ GOAL = "Identify the primary drivers of sea-level rise over the last 50 years."
 
 def iqr(x):
     return "[%.1f, %.1f]" % tuple(np.percentile(x, [25, 75])) if len(x) else "-"
+
+
+def compare_embedders(episode, metrics):
+    """Kendall-tau of every indicator on one saved episode under both embedders."""
+    try:
+        import sentence_transformers  # noqa: F401
+    except ImportError:
+        print("Embedder comparison skipped: sentence-transformers is not installed")
+        return
+    topic = recorded_goal_topic(episode)
+    tau = {}
+    for col, backend in (("tfidf", "tfidf"), ("minilm", "sentence-transformers")):
+        sig = extract_all_signals(load_episode(episode, Embedder(backend)), topic)
+        for name, x in sig.items():
+            ews = compute_ews(x)
+            for ind in ("variance", "autocorr"):
+                tau.setdefault((name, ind), {})[col] = ews[f"tau_{ind}"]
+    table = pd.DataFrame([{"signal": n, "indicator": i, **v} for (n, i), v in tau.items()])
+    table["sign_flip"] = table.tfidf * table.minilm < 0
+    table.to_csv(metrics / "report_embedders.csv", index=False)
+    print(f"Embedder comparison: {table.sign_flip.sum()} of {len(table)} tau values change sign")
+    print(table.round(2).to_string())
 
 
 def main():
@@ -59,6 +84,8 @@ def main():
     print(pd.DataFrame({n: {c: summary[f"{c}__{n}"] for c in (
         "tau_variance", "tau_autocorr", "lead_turns_variance", "lead_turns_autocorr")}
         for n in signals}).T.round(2))
+
+    compare_embedders(Path(args.results) / "episodes" / "episode.json", metrics)
 
     # --- multi-seed ---
     docs = load_corpus(str(ROOT / "data/corpus.jsonl"))
