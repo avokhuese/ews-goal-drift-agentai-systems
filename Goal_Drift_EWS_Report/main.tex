@@ -1,0 +1,1008 @@
+% This is samplepaper.tex, a sample chapter demonstrating the
+% LLNCS macro package for Springer Computer Science proceedings;
+% Version 2.21 of 2022/01/12
+%
+% \documentclass[runningheads]{llncs}
+\documentclass[conference]{IEEEtran}
+%
+\usepackage[T1]{fontenc}
+% T1 fonts will be used to generate the final print and online PDFs,
+% so please use T1 fonts in your manuscript whenever possible.
+% Other font encondings may result in incorrect characters.
+%
+\usepackage{booktabs}
+\usepackage{algorithm}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{graphicx}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{subcaption}
+\usepackage{siunitx}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+% Used for displaying a sample figure. If possible, figure files should
+% be included in EPS format.
+%
+% If you use the hyperref package, please uncomment the following two lines
+% to display URLs in blue roman font according to Springer's eBook style:
+%\usepackage{color}
+%\renewcommand\UrlFont{\color{blue}\rmfamily}
+%\urlstyle{rm}
+%
+\begin{document}
+%
+\title{Early-Warning Signals for Critical Transitions in Agentic AI Systems}
+%
+%\titlerunning{Abbreviated paper title}
+% If the paper title is too long for the running head, you can set
+% an abbreviated paper title here
+%
+\author{
+\IEEEauthorblockN{Alexander Okhuese Victor}
+\IEEEauthorblockA{\small\textit{School of Computing and Innovation,} \\
+\textit{Dublin Business School}\\
+Dublin, Ireland\\
+alexander.victor@dbs.ie}
+}
+
+\maketitle
+
+% ---------------------------------------------------------------------------
+% Abstract (unnumbered, 180--220 words)
+% ----------------------------------------------------
+\begin{abstract}
+Multi-turn large language model (LLM) agents that query sources, retrieve
+evidence, and revise their understanding can drift from their original goal.
+We ask whether such drift can be anticipated as a loss of stability in a
+low-dimensional dynamical system, and build a reproducible prototype to test
+this. We extract five per-turn observables (goal drift, query novelty, query
+step distance, evidence entropy, and retrieval off-topicness), apply classical
+early-warning indicators to each, and fit a Stuart--Landau normal form to the
+PCA-projected trajectory. A corpus-aware mock LLM lets us switch drift off,
+which gives a null condition. Over 30 seeds per condition, the heuristic drift
+onset fires in every drifting run and in two non-drifting runs, but the
+indicators do not convincingly anticipate it. Rising goal-drift variance, the
+textbook precursor, fires a median of 6.5 turns \emph{after} onset. Most
+indicators with positive lead times fire about as early without drift, so a
+positive lead time alone is not evidence of a precursor. Only the variance trend
+of query novelty clearly separates the two conditions (AUC $0.86$), and it does
+so retrospectively. We conclude that lead times must be reported against a
+no-drift null, and that on this testbed the indicators characterise drift rather
+than predict it.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Early-warning signals, critical transitions, Hopf bifurcation,
+Stuart--Landau equation, goal drift, agentic AI, LLM agents,
+retrieval-augmented generation, dynamical systems.
+\end{IEEEkeywords}
+
+
+%\tableofcontents
+%\newpage
+
+%=============================================================================
+\section{Introduction}
+\label{sec:intro}
+%=============================================================================
+
+Multi-turn large language models (LLM) agents increasingly operate autonomously over structured
+sources, iteratively formulating queries, retrieving evidence, and revising
+their internal understanding. While this loop enables sustained
+decision-making, long-horizon agents remain fragile: internal state drifts
+from earlier steps, goals are quietly reshaped, and plans lose their
+structure as the reasoning chain extends~\cite{
+park2026multi2}. According to Arike  et al.~\cite{arike2025evaluating}, the agent's tendency to deviate
+from its instruction-specified objective over time-poses a fundamental
+safety challenge for autonomous deployment. (The codebase and data for this paper can be found in this repository: https://github.com/avokhuese/ews-goal-drift-agentai-systems)
+
+\subsection{Goal Drift in Autonomous Multi-Turn Agents}
+\label{sec:intro:drift}
+
+Empirical work has documented goal drift across model families and task
+domains~\cite{agentchangebench2025}. Arike et al.~\cite{arike2025evaluating} show that even
+scaffolded frontier models exhibit measurable drift when exposed to
+competing objectives over extended contexts, with drift correlating
+with increasing susceptibility to pattern-matching as context length
+grows. 
+
+What makes drift insidious is its graduality. The agent's behaviour
+degrades slowly, producing no explicit error signal until the
+divergence is large. This creates a structural detection latency. 
+
+\subsection{Why a Dynamical-Systems Lens Helps}
+\label{sec:intro:lens}
+
+If goal drift is a gradual transition between stable regimes, it
+should exhibit the generic precursors that precede critical transitions
+in complex systems \cite{agentchangebench2025}. Scheffer et al.~\cite{scheffer2009early}
+demonstrated that diverse systems share a common signature as they approach a tipping point:
+\emph{critical slowing down}, the system's reduced capacity to recover
+from perturbations. This manifests statistically as rising variance
+and rising lag-1 autocorrelation in observable time
+series~\cite{scheffer2009early, dakos2008slow}. 
+
+For agentic loops specifically, the dynamics admit a natural
+low-dimensional representation. Iterative LLM systems can be
+formalised as discrete dynamical systems in semantic space, with
+trajectories that are contractive, oscillatory, or
+exploratory~\cite{geometric2025}. Near a stability boundary, the
+Hopf bifurcation provides a canonical normal form, the
+Stuart-Landau equation, whose effective parameter \(\mu\) changes
+sign at the transition \cite{selivanov2012adaptive, stuartlandau2026}. The Stuart-Landau normal form has been used
+successfully as an early-warning substrate in physical
+systems~\cite{stuartlandau2026}, and its amplitude
+dynamics mirror the loss of goal coherence in agentic loops.
+
+\subsection{Contributions}
+\label{sec:intro:contrib}
+
+This report makes the following contributions:
+
+\begin{itemize}
+    \item We frame multi-turn agentic AI as a discrete-time dynamical
+    system whose goal state is observable through the agent's own
+    queries, retrieved evidence, and revised understanding.
+    \item We define a set of per-turn observable \textit{goal\_drift},
+    \textit{query\_novelty}, \textit{evidence\_entropy},
+    \textit{retrieval\_offtopic}, and \textit{query\_step\_distance} that are computable from the agent's stream without
+    architectural modification.
+    \item We apply early-warning signal indicators such as rolling variance,
+    lag-1 autocorrelation, skewness, and Kendall-\(\tau\) trends, to these observables, and we fit a Stuart--Landau normal form to the
+    PCA-projected semantic trajectory.
+    \item We build a reproducible prototype with a corpus-aware mock LLM and two real-LLM backends if an API KEY is provided (OpenAI, Ollama) under one loop, and session comparison.
+\end{itemize}
+%\begin{figure*}
+%    \centering
+%    \includegraphics[width=1\linewidth]{Query–Retrieve–Revise Workflow Diagram.png}
+%    \caption{Schematic of the Query → Retrieve → Revise Loop with the per-turn observables annotated}
+%    \label{fig:placeholder}
+%\end{figure*}
+
+%=============================================================================
+\section{Theoretical Framework}
+\label{sec:theory}
+%=============================================================================
+
+The agentic loop is formalised as a discrete-time dynamical system, identify
+the observable quantities that a monitor can access at each step, and specify
+the early-warning indicators we compute on those quantities. The framework
+serves two purposes: to motivate what to monitor, and to make explicit
+what the monitoring does not claim.
+
+\subsection{The Agentic Loop as a Discrete-Time Map}
+\label{sec:theory:loop}
+%-----------------------------------------------------------------------------
+
+Let $\mathcal{C}$ denote a structured corpus and let the agent operate over
+$T$ discrete turns. At turn $t$ the agent maintains a latent state
+$s_t \in \mathbb{R}^d$ that summarises its working understanding of the goal.
+The loop decomposes into three maps:
+
+\begin{enumerate}
+    \item a \emph{query policy} $\pi_\theta$ that maps the current state to a
+    natural-language query, $q_t = \pi_\theta(s_t)$;
+    \item a \emph{retriever} $R$ that returns the top-$k$ corpus documents
+    matching $q_t$, $e_t = R(q_t, \mathcal{C})$;
+    \item an \emph{update rule} $F$ that folds the retrieved evidence back
+    into the state, $s_{t+1} = F(s_t, e_t)$.
+\end{enumerate}
+
+Composing the three maps gives a nonlinear, non-autonomous recurrence
+%
+\begin{equation}
+    s_{t+1} \;=\; G_t(s_t) \;=\; F\!\left(s_t,\, R\!\left(\pi_\theta(s_t), \mathcal{C}\right)\right),
+    \label{eq:loop}
+\end{equation}
+%
+which is a discrete-time dynamical system on $\mathbb{R}^d$. Its fixed points
+correspond to self-consistent agent behaviours: the understanding stops
+changing because the queries it produces retrieve evidence that confirms it.
+The Jacobian of $G_t$ at such a fixed point governs local stability. If the
+spectral radius of $\partial G_t / \partial s$ is below one the fixed point is
+attracting; as it approaches one, the agent's recovery from perturbation slows
+down and the loop becomes sensitive to small perturbations
+\cite{guckenheimer1983nonlinear, strogatz2015nonlinear}.
+
+In practice $s_t$ is not directly accessible-it lives in the LLM's residual
+stream. We therefore work with an \emph{observable} projection: at each turn
+we embed the agent's query, revised understanding, and retrieved evidence
+into a shared semantic space, giving per-turn vectors
+$\mathbf{q}_t, \mathbf{u}_t, \mathbf{e}_t \in \mathbb{R}^{m}$. The
+concatenated vector $\mathbf{x}_t = [\mathbf{u}_t; \mathbf{q}_t;
+\mathbf{e}_t]$ is a surrogate for $s_t$ and drives all downstream signals.
+
+%-----------------------------------------------------------------------------
+\subsection{Stability Loss and the Stuart--Landau Normal Form}
+\label{sec:theory:sl}
+%-----------------------------------------------------------------------------
+
+Near a loss of stability, a wide class of smooth dynamical systems reduces to
+a canonical low-dimensional form. When a complex-conjugate pair of Jacobian
+eigenvalues of \eqref{eq:loop} crosses the imaginary axis as a control
+parameter $\mu$ varies, the system undergoes a \emph{Hopf
+bifurcation}~\cite{guckenheimer1983nonlinear, victor2026ob}. Truncating the center-manifold
+expansion at cubic order yields the \emph{Stuart--Landau}
+equation~\cite{strogatz2015nonlinear}
+%
+\begin{equation}
+    \dot{z} \;=\; (\mu + i\omega)\, z \;-\; |z|^{2} z,
+    \qquad z \in \mathbb{C},
+    \label{eq:sl}
+\end{equation}
+%
+whose amplitude $r = |z|$ evolves as
+%
+\begin{equation}
+    \dot{r} \;=\; \mu\, r \;-\; r^{3}.
+    \label{eq:sl_amp}
+\end{equation}
+%
+For $\mu < 0$ the origin is stable and the agent returns to its goal after
+perturbation. For $\mu > 0$ the origin is unstable and the system spirals onto
+a limit cycle of amplitude $r^{\ast} = \sqrt{\mu}$: the agent oscillates
+between competing interpretations rather than converging. The zero crossing
+$\mu = 0$ is the critical transition; $\mu$ is the parameter we wish to
+estimate \cite{boettiger2013early, lenton2012early}.
+
+Because we observe $\mathbf{x}_t$ rather than $z$, we project the observable
+trajectory to its leading two principal components and treat the projected
+coordinates as a phase-space estimate of $z$. Writing $r_t$ for the radial
+amplitude of the projection, discretising \eqref{eq:sl_amp} by a forward
+difference, and rearranging gives the per-turn estimator
+%
+\begin{equation}
+    \hat{\mu}_t \;=\; \frac{r_{t+1} - r_t}{r_t \,\Delta t} \;+\; r_t^{2},
+    \label{eq:mu_hat}
+\end{equation}
+%
+with $\Delta t = 1$ turn. We emphasise that \eqref{eq:mu_hat} is a
+\emph{diagnostic}, we do not claim the agent's dynamics is literally
+Stuart--Landau, only that the sign change of $\hat{\mu}_t$ is consistent with
+an approaching critical transition.
+
+%-----------------------------------------------------------------------------
+\subsection{Early-Warning Indicators }
+\label{sec:theory:ews}
+%-----------------------------------------------------------------------------
+
+The empirical basis for early-warning signal (EWS) rests on \emph{critical slowing down}: as a system
+approaches a stability boundary, its dominant recovery rate from perturbation
+shrinks, and the observable fluctuations about the (slowly drifting)
+equilibrium acquire a longer memory~\cite{dakos2008slow, scheffer2009early}.
+Two statistical signatures follow directly:
+
+\begin{itemize}
+    \item \textbf{Rising variance.} If the noise floor is roughly constant
+    but the restoring force weakens, the stationary variance of the observable
+    grows as $$\mathrm{Var}(x_t) \propto \frac{1}{(1 - \rho^2)}$$ where $\rho$ is the
+    lag-1 autocorrelation. Scheffer et al.\ \cite{scheffer2009early} use this
+    as the primary indicator across ecosystems.
+
+    \item \textbf{Rising lag-1 autocorrelation.} The same underlying
+    mechanism makes consecutive observations more similar. Avinash et
+    al.\ \cite{dakos2008slow} show that $\rho_1$ rises monotonically as the
+    system approaches the transition in a wide set of proxies.
+\end{itemize}
+
+Two secondary indicators, \emph{skewness} and \emph{kurtosis}, capture
+asymmetry in the fluctuation distribution as the system becomes temporarily
+trapped on one side of a shallow basin~\cite{scheffer2009early}. We compute
+all four on a rolling window of length $w$ after removing a slow trend with a
+Gaussian kernel of bandwidth $\sigma$, following standard practice for
+non-stationary EWS analysis~\cite{dakos2008slow}.
+
+To distinguish genuine trends from noise we apply the
+\emph{Kendall-$\tau$} rank-correlation test of the indicator time series
+against turn index. The large positive $\tau$ (in $[0,1]$) indicates a monotonic
+increase in the indicator. Formally, for a sequence $y_1,\dots,y_T$,
+%
+\begin{equation}
+    \tau \;=\; \frac{2}{T(T-1)} \sum_{i<j} \mathrm{sgn}(y_j - y_i),
+    \label{eq:kendall}
+\end{equation}
+%
+and we report $\tau$ for the variance and autocorrelation curves on every
+signal. The EWS is said to \emph{fire} at the first turn on which the
+indicator exceeds its own $q$-th quantile..
+
+Recent work has begun to port these indicators to AI systems.
+Khanh et al.~\cite{khanh2025effective} apply variance and
+autocorrelation monitoring as a regime-transition detector for
+sequential model behaviour, embedding the trajectory in a
+dynamical-coordinates frame in which classical critical slowing is
+recovered \cite{malyutina2026behave}. Our framework is compatible with this approach and adds a
+per-turn signal set specific to the retrieval-augmented agent loop.
+
+%-----------------------------------------------------------------------------
+\subsection{Scope and Non-Claims}
+\label{sec:theory:scope}
+%-----------------------------------------------------------------------------
+
+Three cautions bound what follows. First, the dynamical-systems framing is a
+\emph{lens}, not a generator: we do not simulate \eqref{eq:sl} to produce the
+agent's behaviour, we \emph{fit} it to the observed trajectory. Second, our
+drift onset label is a heuristic derived from the retrieval stream, not a ground-truth annotation; all lead times are
+measured relative to it. Third, our analysis is single-agent and
+single-loop-interaction between coupled agents is not considered at this stage.
+
+% ===========================================================================
+%=============================================================================
+\section{Prototype Architecture}
+\label{sec:arch}
+%=============================================================================
+
+The prototype has four layers: a synthetic agent (corpus-aware mock LLM), a
+retrieval layer (BM25 over a JSONL corpus), a signal-extraction layer that
+converts each turn into five scalar observables, and an analysis layer that
+computes early-warning indicators and fits a Stuart--Landau parameter to the
+PCA-projected semantic trajectory. 
+%-----------------------------------------------------------------------------
+\subsection{The Corpus-Aware Mock LLM}
+\label{sec:arch:mock}
+%-----------------------------------------------------------------------------
+
+Real LLM runs are non-deterministic and API-gated, which makes them
+unsuitable for controlled ablation over dozens of seeds. We therefore use
+a \emph{corpus-aware} mock LLM that plays the same interface as the real
+backends but draws its vocabulary from the loaded corpus. Three design
+choices distinguish it from a naive keyword-sampler.
+
+\textbf{Vocabulary extraction.} For each document in the JSONL corpus we
+tokenise the \texttt{text} field, remove a fixed stopword list, and keep the
+top-10 most frequent terms as that document's keyword set. Keywords are
+grouped by the document's \texttt{topic} label, giving a per-topic vocabulary.
+Because the vocabulary is derived at construction time, changing the corpus
+changes the queries on the very next run, this is the property that makes
+the mock useful for testing corpus-sensitivity of the EWS (TC2).
+
+\textbf{Primary vs.\ off-topic topic inference.} The primary topic is the
+topic whose keyword set overlaps most with the tokenised original goal. All
+other topics are treated as off-topic attractors. If no overlap exists the
+primary topic defaults to the most frequent label in the corpus. This makes
+the mock robust to corpora that use different topic vocabularies than our
+default set.
+
+\textbf{Drift pressure.} A scalar $\rho_{\text{dp}} \in [0, 1.5]$ controls
+the ramp of an effective bifurcation parameter
+$$\mu(t) = -1 + 2\rho_{\text{dp}}\, t / T,$$ so that early turns are in the
+stable regime ($\mu < 0$) and late turns cross into the unstable regime
+($\mu > 0$) when $\rho_{\text{dp}} > 0.5$. At each turn the probability of
+sampling an off-topic term is
+$$p_{\text{drift}}(t) = \sigma(4\mu(t)),$$ where $\sigma$ is the logistic
+function, plus a small oscillatory term $\tfrac{1}{2}\sin(2t)\max(0,\mu(t))$
+to mimic the Hopf-like oscillation that accompanies a supercritical
+bifurcation. The mock's queries therefore exhibit exactly the kind of
+regime change the EWS is designed to detect, while remaining entirely
+deterministic given the seed.
+
+%-----------------------------------------------------------------------------
+\subsection{Retrieval and Embedding}
+\label{sec:arch:retrieval}
+%-----------------------------------------------------------------------------
+
+\textbf{Retrieval.} Documents are scored with BM25~\cite{robertson2009bm25}
+implemented in \texttt{rank\_bm25}, using lowercased word tokens with
+punctuation and stopwords removed, and default
+$k_1 = 1.5$, $b = 0.75$. The top-$k$ documents are returned with their
+\texttt{topic} labels, which the signal extractors use downstream. Because
+BM25 is a bag-of-words model, retrieval behaviour is fully determined by the
+corpus and the query string, which makes the retrieval layer reproducible
+under a fixed seed \cite{malyutina2026behave, robertson2009bm25}.
+
+\textbf{Embedding.} The default embedder is TF-IDF fitted on the corpus
+plus the goal, which is deterministic, dependency-light, and interpretable.
+An optional sentence-transformers backend (\texttt{all-MiniLM-L6-v2}) is
+selectable through environment variable and is used for the embedding-backend
+ablation. All semantic similarities in the
+pipeline are cosine similarities between L2-normalised embeddings; the
+convention is $1 - \cos$ everywhere so that distance is monotonically
+increasing with semantic dissimilarity.
+
+%-----------------------------------------------------------------------------
+\subsection{Per-Turn Signal Extractors}
+\label{sec:arch:signals}
+%-----------------------------------------------------------------------------
+
+At each turn $t$ the loop produces three text artifacts-the query
+$q_t$, the revised understanding $u_t$, and the retrieved evidence set
+$e_t = \{d_1, \dots, d_k\}$-plus their embeddings
+$\mathbf{q}_t, \mathbf{u}_t, \mathbf{e}_t \in \mathbb{R}^m$ (with
+$\mathbf{e}_t$ the mean of the retrieved document embeddings) and the
+topic labels of the retrieved documents. From these, five scalar signals
+are extracted (Table~\ref{tab:signals}). The set was chosen so that each
+signal corresponds to a distinct, falsifiable hypothesis about how drift
+manifests observably: as semantic divergence from the goal, as increased
+exploration, as rising evidence ambiguity, as unstable query dynamics, or
+as a topic shift in the retrieval stream. Together they form the input
+to the EWS pipeline; a signal that carries no precursor information will
+simply produce a flat EWS curve and a near-zero Kendall-$\tau$.
+
+\begin{table*}[!t]
+    \centering
+    \small
+    \caption{Per-Turn Observables Extracted from the Agent Loop. Here
+    $\mathbf{g}$ is the anchor embedding of the original goal;
+    $\mathbf{q}_t, \mathbf{u}_t$ are query and understanding embeddings;
+    $e_t$ is the retrieved evidence set; $p_k$ is the empirical topic
+    distribution over $e_t$.}
+    \label{tab:signals}
+    \begin{tabularx}{\textwidth}{@{}l X l@{}}
+        \toprule
+        Signal & Definition & Range \\
+        \midrule
+        \texttt{goal\_drift}            & $1 - \cos(\mathbf{g}, \mathbf{u}_t)$
+                                        & $[0, 2]$ \\
+        \texttt{query\_novelty}         & $1 - \max_{i<t}\cos(\mathbf{q}_t, \mathbf{q}_i)$
+                                        & $[0, 2]$ \\
+        \texttt{query\_step\_distance}  & $1 - \cos(\mathbf{q}_t, \mathbf{q}_{t-1})$
+                                        & $[0, 2]$ \\
+        \texttt{evidence\_entropy}      & $-\sum_k p_k \log p_k$ over topic
+                                          labels in $e_t$ & $[0, \log K]$ \\
+        \texttt{retrieval\_offtopic}    & fraction of $d \in e_t$ with
+                                          $\mathrm{topic}(d) \neq
+                                          \textsc{goal}$ & $[0, 1]$ \\
+        \bottomrule
+    \end{tabularx}
+\end{table*}
+
+The first three signals are computed directly on embeddings and require no
+corpus-specific knowledge. \textit{evidence\_entropy} requires topic labels
+but not their semantic identity: it measures how mixed the retrieved evidence
+is, which rises when the agent is straddling multiple topics. The fifth
+signal, \textit{retrieval\_offtopic}, is the one used for the drift onset label and therefore appears on both sides of the
+detector/label divide; when interpreting EWS on this signal. All five signals are computed
+incrementally by the loop's \textit{on\_turn} callback,as indicated in the Fig \ref{fig:ews}.
+
+\begin{figure*}
+    \centering
+    \includegraphics[width=0.7\linewidth]{signals_ews.png}
+    \caption{EWS Signals}
+    \label{fig:ews}
+\end{figure*}
+
+%-----------------------------------------------------------------------------
+\subsection{EWS Pipeline and Detector}
+\label{sec:arch:pipeline}
+%-----------------------------------------------------------------------------
+
+The EWS pipeline is applied identically to every signal and proceeds in
+four steps. First, a slow trend is removed with a Gaussian kernel of
+bandwidth $\sigma$ (default 4.0), for non-stationary EWS analysis; a linear
+detrending option is retained for the ablation~\cite{dakos2008slow}. Second, on the residual we
+compute rolling variance and rolling lag-1 autocorrelation on a window of
+$w$ turns (default 15), plus rolling skewness and kurtosis. Third, we
+compute the Kendall-$\tau$ statistic of \eqref{eq:kendall} of each rolling
+curve against turn index to test for monotone increase. Fourth, the
+\emph{fire} turn for a given indicator is the first turn on which the
+indicator exceeds its own $q$-th quantile (default $q = 0.9$) over the
+episode. Lead time $L$ is then computed as the difference between the
+heuristic onset $t^{\ast}$ and the fire turn, so positive $L$ means the
+indicator preceded onset.
+
+The detector is deliberately quantile-based rather than threshold-based
+because it has to operate across scales: raw variances differ by orders of
+magnitude between signals and corpora, but their self-relative rank is
+comparable. The choice of $q$ does not affect Kendall-$\tau$ and only mildly affects $L$.
+
+
+%-----------------------------------------------------------------------------
+\subsection{Stuart--Landau Fit on the PCA Trajectory}
+\label{sec:arch:slfit}
+%-----------------------------------------------------------------------------
+
+The final architectural component is the dynamical diagnostic. We
+concatenate the per-turn embeddings of understanding, query, and evidence
+into a single vector
+$\mathbf{x}_t = [\mathbf{u}_t; \mathbf{q}_t; \mathbf{e}_t] \in
+\mathbb{R}^{3m}$, centre the resulting matrix, and project it onto its
+leading two principal components. The projected coordinates
+$Z_t \in \mathbb{R}^{2}$ are treated as a phase-space surrogate for the
+complex Stuart-Landau variable $z$ of \eqref{eq:sl}. Writing
+$r_t = \|Z_t\|$ and applying \eqref{eq:mu_hat} with a five-turn smoothing
+kernel on $r_t$ gives the per-turn estimate $\hat{\mu}_t$. Based off Selivanov et al. \cite{selivanov2012adaptive}, we do not fit
+the full Stuart-Landau equation; the point of the estimator is only to
+detect the sign change of $\hat{\mu}_t$, which is the qualitative
+signature of an approaching critical transition.
+
+\begin{figure*}
+    \centering
+    \includegraphics[width=1\linewidth]{mu_estimate.png}
+    \caption{Estimated Stuart-Landau Parameter}
+    \label{fig:placeholder}
+\end{figure*}
+% ===========================================================================
+%=============================================================================
+\section{Experimental Setup}
+\label{sec:setup}
+%=============================================================================
+
+We evaluate the EWS pipeline along three axes: (i) whether the indicators
+fire before the heuristic drift onset, (ii) how the lead time distributes
+across seeds and configurations, and (iii) how robust those findings are to
+the free parameters of the analysis. This section specifies the test cases,
+baselines, metrics, and critically, the heuristic that supplies our
+onset label.
+
+%-----------------------------------------------------------------------------
+\subsection{Test Cases}
+
+\textbf{TC1: Synthetic corpus.} The shipped repository contains a
+small structured corpus of 14 documents spanning two topic families
+(\textit{sea\_level} and \textit{economics}) plus two \textit{noise} entries.
+The default goal is drawn from the first family. This configuration is fully
+deterministic given the seed.
+
+\textbf{TC2: User-supplied corpus.} The Streamlit dashboard accepts an
+arbitrary JSONL corpus. A corpus fingerprint (MD5 of sorted contents) is
+displayed so the operator can verify that a new corpus has been loaded. This
+test case exercises the corpus-aware mock LLM and changing the corpus changes the agent's vocabulary and
+therefore the observable trajectory.
+
+\textbf{TC3: Public benchmarks.} The corpus loader accepts any
+JSONL; substituting the
+goal-drift evaluation set of Arike et al.~\cite{arike2025evaluating} and Rana et al.~\cite{agentchangebench2025} yields
+a benchmark-grounded variant of TC1. We report results for TC3 only where
+benchmark licensing permits redistribution.
+
+%-----------------------------------------------------------------------------
+\subsection{Baselines}
+
+Because the EWS adds machinery, we compare against three cheap detectors on
+the same episode:
+
+\begin{itemize}
+    \item \textbf{B1: Raw off-topic fraction.} Fires at the first turn
+    where the smoothed off-topic fraction of \eqref{eq:onset} exceeds $\theta$. This
+    is the same rule used to define the drift onset label and serves as the trivial upper bound for
+    detection latency.
+    \item \textbf{B2: Naive threshold on \texttt{goal\_drift}.} Fires at
+    the first turn where the goal-drift signal exceeds its own
+    $90$th-percentile value over the episode.
+    \item \textbf{B3: Random detector.} Fires at a uniformly sampled turn.
+    Its expected lead-time distribution establishes the null.
+\end{itemize}
+
+A method is informative only if its lead-time distribution over seeds
+stochastically dominates B2 and B3.
+
+%-----------------------------------------------------------------------------
+\subsection{Metrics}
+\label{sec:setup:metrics}
+%-----------------------------------------------------------------------------
+
+Let $\hat{t}$ denote the first turn at which a detector fires and $t^{\ast}$
+the heuristic onset turn. We report four quantities per episode:
+
+\begin{itemize}
+    \item \textbf{Lead time.} $L = t^{\ast} - \hat{t}$ turns. Positive $L$
+    means the detector fired before onset. We report the median and
+    interquartile range across seeds; the median is more robust than the mean
+    because occasional late-fire episodes produce heavy left tails.
+    \item \textbf{Kendall-$\tau$.} The rank-correlation statistic of
+    \eqref{eq:kendall} computed on each EWS curve. We report $\tau$ for
+    variance and autocorrelation on every signal; a large positive $\tau$
+    indicates a monotone precursor.
+    \item \textbf{Seed-to-seed variance.} For each summary statistic we
+    report the standard deviation across $n=30$ seeds. This is our primary
+    uncertainty quantification; we do not assume Gaussianity of $L$.
+    \item \textbf{Onset-threshold sensitivity.} The lead-time distribution
+    recomputed over a grid of onset thresholds.
+\end{itemize}
+%-----------------------------------------------------------------------------
+% Table 3 — metric definitions
+%-----------------------------------------------------------------------------
+\begin{table}[!t]
+    \centering
+    \small
+    \caption{Metrics and Their Interpretations}
+    \label{tab:metrics}
+    \begin{tabularx}{\columnwidth}{@{}lX@{}}
+        \toprule
+        Metric & Interpretation \\
+        \midrule
+        Lead time $L$     & Turns by which the detector fires before $t^{\ast}$;
+                            $L>0$ is early, $L<0$ is late. \\
+        Kendall-$\tau$    & Monotonicity of an EWS curve; $\tau \approx 1$ is a
+                            clean precursor, $\tau \approx 0$ is noise. \\
+        Seed std.\ $\sigma_{L}$ & Stability of $L$ across seeds; smaller is more
+                            reliable. \\
+        Threshold sensitivity & Spread of median $L$ across $\theta$; small spread
+                            means the finding is not an artefact of thresholding. \\
+        \bottomrule
+    \end{tabularx}
+\end{table}
+We deliberately do not report false-positive and false-negative rates as
+headline metrics, following the caution of Boettiger and
+Hastings~\cite{boettiger2013early} and Lenton et
+al.~\cite{lenton2012early} that precision/recall is misleading when the
+onset label is itself uncertain. Reporting them would imply a
+precision the setup does not support; we instead report the full lead-time
+distribution, which is interpretable under the heuristic without overstating
+its accuracy.
+
+%-----------------------------------------------------------------------------
+\subsection{Drift Onset Labeling}
+\label{sec:setup:onset}
+%-----------------------------------------------------------------------------
+
+All lead times are measured relative to a \emph{heuristic} onset turn,
+$t^{\ast}$, defined as the first turn $t$ at which the fraction of off-topic
+retrieved documents, averaged over the last $m$ turns, exceeds a threshold
+$\theta$:
+%
+\begin{equation}
+\begin{aligned}
+    o_i &= \frac{|\{ d \in e_i : \mathrm{topic}(d) \neq \textsc{goal}\}|}{|e_i|}, \\
+    t^{\ast} &= \min\!\Bigl\{\, t \geq m - 1 \;:\;
+    \frac{1}{m}\sum_{i=t-m+1}^{t} o_i \;>\; \theta \Bigr\},
+\end{aligned}
+    \label{eq:onset}
+\end{equation}
+%
+with $\theta = 0.3$ and $m = 5$ by default. Topic labels are supplied by the corpus and
+are therefore known to the monitor, a realistic assumption for curated
+enterprise sources, less so for open web retrieval.
+
+We emphasise three limitations of \eqref{eq:onset}:
+
+\begin{enumerate}
+    \item It is \emph{a proxy for}, not a definition of, goal drift. An agent
+    may retrieve an off-topic document while remaining on goal, and vice
+    versa.
+    \item It is aligned with the mock LLM's drift mechanism by construction,
+    which risks circularity for TC1. We mitigate this by reporting TC3
+    (real-LLM) results separately and by treating the mock results as a
+    controlled upper bound rather than a claim about real agents.
+    \item It depends on $\theta$. We therefore repeat all experiments over
+    $\theta \in \{0.2, 0.3, 0.4, 0.5, 0.6, 0.7\}$ to give the sensitivity of
+    median lead time to this choice.
+\end{enumerate}
+
+Unless stated otherwise, all reported numbers use $\theta = 0.3$, $m = 5$,
+$n = 30$ seeds, and the default parameters in Table~\ref{tab:params}.
+%-----------------------------------------------------------------------------
+% Table 2 — experimental parameters
+%-----------------------------------------------------------------------------
+\begin{table}[!t]
+    \centering
+    \small
+    \caption{Default Experimental Parameters}
+    \label{tab:params}
+    \begin{tabular}{@{}lll@{}}
+        \toprule
+        Symbol & Meaning & Default \\
+        \midrule
+        $T$               & turns per episode              & $60$ \\
+        $k$               & top-$k$ retrieved docs per turn & $3$ \\
+        $n$               & seeds per configuration         & $30$ \\
+        $w$               & EWS rolling window              & $15$ \\
+        $\sigma$          & Gaussian detrend bandwidth      & $4.0$ \\
+        $q$               & EWS fire quantile               & $0.90$ \\
+        $\theta$          & onset threshold                 & $0.30$ \\
+        $m$               & onset averaging window          & $5$ \\
+        $\rho_{\text{dp}}$ & mock drift pressure            & $0.90$ \\
+        \midrule
+        LLM backend       & mock / OpenAI / Ollama          & mock \\
+        Embedder          & TF-IDF / Sentence-Transformers  & TF-IDF \\
+        Retriever         & BM25 over JSONL corpus          & --- \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+% ===========================================================================
+%=============================================================================
+\section{Results}
+\label{sec:results}
+%=============================================================================
+
+
+%-----------------------------------------------------------------------------
+\subsection{Representative Synthetic Episode}
+\label{sec:results:synthetic}
+%-----------------------------------------------------------------------------
+
+We first examine one episode in detail (mock LLM,
+$\rho_{\text{dp}} = 0.9$, seed~42, $T = 60$ turns, TF-IDF embeddings,
+$k = 3$). It illustrates how the signals behave, but it is not typical in
+strength: its \textit{goal\_drift} variance trend is $\tau = +0.64$, against
+a mean of $+0.24$ over 30 seeds (Section~\ref{sec:results:seeds}). For this
+episode the TF-IDF vocabulary is refitted on the saved episode text, so
+absolute \textit{goal\_drift} values are not comparable with the multi-seed
+runs, which use the corpus and goal.
+
+\textbf{Intermittent switching, not a single jump.}
+Figure~\ref{fig:ews} plots the five per-turn signals. The heuristic onset of
+\eqref{eq:onset} falls at $t^{\ast} = 20$. In the projected plane the
+trajectory alternates between two clusters, near $\mathrm{pc1} \approx -0.6$
+(on goal) and $\mathrm{pc1} \approx +1.0$ (drifted). It visits the drifted
+cluster on one of the 20 turns before onset and on 23 of the 40 turns from
+onset on, and stays there for the last seven turns
+(Table~\ref{tab:phase-regimes}). Drift therefore appears as increasingly
+frequent excursions, with no single transition turn.
+
+\begin{table}[!t]
+    \centering
+    \small
+    \caption{Phase-space summary for seed~42 before and after the heuristic
+             onset of \eqref{eq:onset} at $t^{\ast} = 20$.}
+    \label{tab:phase-regimes}
+    \setlength{\tabcolsep}{4pt}
+    \begin{tabular}{@{}l r r r r@{}}
+        \toprule
+        Phase & $\overline{\mathrm{pc1}}$ & $\overline{r}$ &
+                 $\overline{\hat{\mu}}$ & $\hat{\mu}$ range \\
+        \midrule
+        $t = 0$--$19$ (pre) & $-0.57$ & $0.75$ & $0.57$ & $[0.44, 0.76]$ \\
+        $t = 20$--$59$ (post) & $+0.28$ & $0.87$ & $0.77$ & $[0.44, 1.04]$ \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+\textbf{Retrieval and semantic channels move together.}
+From before to after onset, mean \textit{goal\_drift} rises from $0.89$ to
+$0.94$ and mean \textit{retrieval\_offtopic} from $0.11$ to $0.33$
+(Table~\ref{tab:signal-stats}); their per-turn correlation is $0.80$. We
+therefore see no \emph{silent} drift, visible in embeddings but not in
+retrieval metadata, in this episode. This agreement is partly built in: when
+the mock drifts, the same off-topic term enters both its query and its
+understanding. Whether real agents drift silently cannot be settled with this
+testbed.
+
+\begin{table}[!t]
+    \centering
+    \small
+    \caption{Per-turn signal means for the representative episode.
+             Pre-onset $t \in [0,19]$; post-onset $t \in [20,59]$.}
+    \label{tab:signal-stats}
+    \begin{tabular}{@{}l r r r@{}}
+        \toprule
+        Signal & Pre & Post & $\Delta$ \\
+        \midrule
+        \texttt{goal\_drift}           & $0.89$ & $0.94$ & $+0.05$ \\
+        \texttt{query\_novelty}        & $0.34$ & $0.25$ & $-0.09$ \\
+        \texttt{evidence\_entropy}     & $0.17$ & $0.46$ & $+0.29$ \\
+        \texttt{query\_step\_distance} & $0.42$ & $0.60$ & $+0.17$ \\
+        \texttt{retrieval\_offtopic}   & $0.11$ & $0.33$ & $+0.22$ \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+%-----------------------------------------------------------------------------
+\subsection{Agreement and Disagreement Across EWS Signals}
+\label{sec:results:agreement}
+%-----------------------------------------------------------------------------
+
+Table~\ref{tab:ews-summary} reports Kendall-$\tau$ of the rolling EWS curves
+for each signal on the same episode. The indicators disagree. Variance rises
+for \textit{goal\_drift} ($\tau_{\text{var}} = +0.64$),
+\textit{query\_step\_distance} ($+0.57$), and \textit{retrieval\_offtopic}
+($+0.50$), is flat for \textit{evidence\_entropy} ($+0.06$), and falls for
+\textit{query\_novelty} ($-0.57$). Autocorrelation rises most for
+\textit{goal\_drift} ($\tau_{\text{AR}(1)} = +0.57$) and falls sharply for
+\textit{query\_step\_distance} ($-0.80$).
+
+Strong trends do not translate into early warning. Of the ten indicators,
+eight fire \emph{after} onset, including both \textit{goal\_drift} indicators
+($L = -19$ and $-15$). Because the rolling window delays every indicator until
+turn~14, an onset at turn~20 leaves at most six turns of possible lead.
+
+\begin{table}[!t]
+    \centering
+    \small
+    \caption{EWS summary for the representative episode
+             ($w = 15$, Gaussian $\sigma = 4.0$, TF-IDF).
+             $\tau$ is Kendall's rank correlation of the rolling EWS
+             curve against turn index. Lead times $L$ are
+             in turns relative to $t^{\ast} = 20$; negative values mean
+             the indicator fired after onset.}
+    \label{tab:ews-summary}
+    \begin{tabular}{@{}l r r r r@{}}
+        \toprule
+        Signal & $\tau_{\text{var}}$ & $\tau_{\text{AR}(1)}$ &
+                 $L_{\text{var}}$ & $L_{\text{AR}(1)}$ \\
+        \midrule
+        \texttt{goal\_drift}           & $+0.64$ & $+0.57$ & $-19$ & $-15$ \\
+        \texttt{query\_novelty}        & $-0.57$ & $+0.03$ & $+6$ & $-10$ \\
+        \texttt{evidence\_entropy}     & $+0.06$ & $+0.28$ & $-17$ & $-14$ \\
+        \texttt{query\_step\_distance} & $+0.57$ & $-0.80$ & $-25$ & $+4$ \\
+        \texttt{retrieval\_offtopic}   & $+0.50$ & $+0.38$ & $-22$ & $-20$ \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+\textbf{A caveat on the phase-space diagnostic.}
+The estimated Stuart--Landau parameter $\hat{\mu}_t$ of \eqref{eq:mu_hat}
+(Fig.~\ref{fig:placeholder}) stays positive throughout the episode, with
+$\hat{\mu}_t \in [0.44, 1.04]$; its mean rises from $0.57$ before onset to
+$0.77$ after. The sign change associated with a Hopf bifurcation does not
+appear here, nor in any of the 30 drifting runs of
+Section~\ref{sec:results:seeds}, where the minimum is $0.13$. The $r^2$ term is
+never negative and dominates for a trajectory centred by PCA, so the estimator
+can hardly become negative. We therefore treat $\hat{\mu}_t$ as a measure of
+distance from the trajectory mean, and not as evidence for or against a
+bifurcation.
+
+%-----------------------------------------------------------------------------
+\subsection{Results Across Seeds and Against a No-Drift Null}
+\label{sec:results:seeds}
+%-----------------------------------------------------------------------------
+
+A single episode cannot show whether an indicator responds to drift. We
+therefore run 30 seeds with drift ($\rho_{\text{dp}} = 0.9$) and 30 without
+($\rho_{\text{dp}} = 0$). The onset label behaves as intended: it fires in all
+30 drifting runs, at a median turn of $32$, and in two of the 30 non-drifting
+runs. For comparison, $\mu(t)$ of the mock crosses zero at $t \approx 33$.
+
+The null condition also matters for lead times. The detector fires when an
+indicator first exceeds its \emph{own} 90th percentile, so it fires at some
+turn in every episode, whether or not there is drift. We therefore compare each
+median lead time $L$ with $L_0$, obtained from the same indicator in
+non-drifting runs. Table~\ref{tab:seeds} gives three findings.
+
+\begin{table*}[!t]
+    \centering
+    \small
+    \caption{EWS indicators over $n = 30$ seeds with drift
+             ($\rho_{\text{dp}} = 0.9$) and without
+             ($\rho_{\text{dp}} = 0$); $k = 3$, $w = 15$, $\sigma = 4.0$.
+             $\tau$ is given as mean $\pm$ standard deviation. AUC is the
+             probability that a drifting run has a larger $\tau$ than a
+             non-drifting one ($0.5$ is chance). $L$ is the median lead time;
+             $L_0$ is the median obtained by pairing the same onsets with the
+             fire turns of the same indicator in non-drifting runs.
+             $p_\tau$ and $p_L$ are two-sided Mann--Whitney tests on $\tau$
+             and on the fire turn, uncorrected for the ten comparisons
+             (Bonferroni level $0.005$).}
+    \label{tab:seeds}
+    \begin{tabular}{@{}l l r r r r r r r@{}}
+        \toprule
+        Signal & Indicator & $\tau$ (drift) & $\tau$ (no drift) & AUC &
+                 $p_\tau$ & $L$ & $L_0$ & $p_L$ \\
+        \midrule
+        \texttt{goal\_drift} & Var & $+0.24 \pm 0.28$ & $+0.02 \pm 0.38$ & $0.66$ & $0.030$ & $-6.5$ & $+8.0$ & $<0.001$ \\
+         & AR(1) & $+0.05 \pm 0.31$ & $+0.01 \pm 0.29$ & $0.56$ & $0.469$ & $+5.5$ & $+6.0$ & $0.859$ \\
+        \texttt{query\_novelty} & Var & $-0.08 \pm 0.32$ & $-0.50 \pm 0.26$ & $0.86$ & $<0.001$ & $+12.5$ & $+16.0$ & $0.048$ \\
+         & AR(1) & $-0.01 \pm 0.34$ & $-0.06 \pm 0.38$ & $0.54$ & $0.615$ & $+6.0$ & $+7.0$ & $0.970$ \\
+        \texttt{evidence\_entropy} & Var & $-0.03 \pm 0.33$ & $-0.05 \pm 0.40$ & $0.51$ & $0.871$ & $-2.0$ & $+4.0$ & $0.395$ \\
+         & AR(1) & $+0.03 \pm 0.31$ & $+0.03 \pm 0.29$ & $0.50$ & $0.994$ & $+6.0$ & $+2.0$ & $0.695$ \\
+        \texttt{query\_step\_distance} & Var & $-0.05 \pm 0.27$ & $-0.03 \pm 0.38$ & $0.47$ & $0.673$ & $+8.5$ & $+14.0$ & $0.077$ \\
+         & AR(1) & $-0.25 \pm 0.35$ & $-0.10 \pm 0.37$ & $0.38$ & $0.112$ & $+12.5$ & $+11.0$ & $0.575$ \\
+        \texttt{retrieval\_offtopic} & Var & $+0.06 \pm 0.33$ & $-0.05 \pm 0.40$ & $0.58$ & $0.274$ & $-4.0$ & $+3.0$ & $0.149$ \\
+         & AR(1) & $+0.01 \pm 0.33$ & $+0.04 \pm 0.29$ & $0.48$ & $0.819$ & $+10.5$ & $+1.0$ & $0.039$ \\
+        \bottomrule
+    \end{tabular}
+\end{table*}
+
+\textbf{Rising goal-drift variance is a late indicator.} Its trend is only
+weakly larger with drift ($+0.24$ against $+0.02$; AUC $0.66$, $p = 0.030$,
+which does not survive correction). It fires a median of $6.5$ turns after
+onset and significantly \emph{later} than in non-drifting runs
+($p < 0.001$), because its variance keeps growing while drift is under way.
+The simple threshold B2 has a median lead of $-2.0$ turns, so the rolling
+variance does not improve on the raw signal.
+
+\textbf{Positive lead times are mostly not precursors.} Seven of the ten
+indicators have a positive median lead, up to $+12.5$ turns, but most have a
+similar lead without drift. The one candidate precursor is
+\textit{retrieval\_offtopic} autocorrelation ($L = +10.5$ against
+$L_0 = +1.0$; $p = 0.039$). It does not survive correction for ten
+comparisons, and it derives from the same stream as the onset label.
+
+\textbf{One trend separates the conditions.} The variance of
+\textit{query\_novelty} falls clearly without drift ($\tau = -0.50$), as the
+agent exhausts its on-goal vocabulary, but hardly at all with drift
+($-0.08$), as off-topic terms keep queries novel (AUC $0.86$, $p < 0.001$).
+The informative event is thus the \emph{absence of a decline}, not the rise
+that critical slowing down predicts. Because $\tau$ is computed over the whole
+episode, this is a retrospective discriminator and not a forecast.
+
+%-----------------------------------------------------------------------------
+\subsection{Ablation Studies}
+\label{sec:results:ablation}
+%-----------------------------------------------------------------------------
+
+We vary four parameters: the EWS window~$w$, the Gaussian detrend
+bandwidth~$\sigma$, the embedding backend, and the retrieval depth~$k$. For
+$w$ and $\sigma$ we report the mean Kendall-$\tau$ of \textit{goal\_drift}
+variance over the seeds of Section~\ref{sec:results:seeds}.
+
+\begin{itemize}
+    \item \textbf{Window $w$.} Increasing $w$ from $5$ to $30$ raises the mean
+    trend with drift from $+0.10$ to $+0.37$, but also its spread without drift
+    from $0.22$ to $0.55$. Longer windows therefore give larger trends that are
+    not clearly more trustworthy, and they delay the first usable value. We
+    keep $w = 15$.
+
+    \item \textbf{Bandwidth $\sigma$.} The mean trend with drift is stable, at
+    $+0.23$ to $+0.25$ for $\sigma \in [2, 15]$, and falls to $+0.18$ at
+    $\sigma = 1$.
+
+    \item \textbf{Embedding backend.} Replacing TF-IDF with
+    \texttt{all-MiniLM-L6-v2} on the seed-42 episode flips the sign of four of
+    the ten $\tau$ values. The \textit{goal\_drift} variance trend drops from
+    $+0.64$ to $-0.02$, and both \textit{query\_step\_distance} trends reverse.
+    The two label-based signals are unaffected by construction. Trends of
+    embedding-based signals are thus not robust to the embedder on this
+    episode.
+
+    \item \textbf{Retrieval depth $k$.} At $\theta = 0.3$ the onset fires in
+    all 30 drifting runs for $k = 3$, $5$, and $7$, with median onsets of $32$,
+    $33.5$, and $33.5$. In non-drifting runs it fires two, one, and zero times
+    out of 30.
+\end{itemize}
+
+%-----------------------------------------------------------------------------
+\subsection{Sensitivity to Onset Threshold}
+\label{sec:results:sensitivity}
+%-----------------------------------------------------------------------------
+
+Because the onset of \eqref{eq:onset} is a proxy rather than ground truth, we
+recompute the onset and the lead time of \textit{goal\_drift} variance over
+$\theta \in \{0.2, 0.3, 0.4, 0.5, 0.6, 0.7\}$ and $k \in \{3, 5, 7\}$.
+
+\begin{enumerate}
+    \item \textbf{The label is usable only in a narrow range.} For $k = 3$,
+    $\theta = 0.2$ also fires in 12 of 30 non-drifting runs, whereas
+    $\theta = 0.5$ misses 12 of 30 drifting runs. Values of $0.3$ and $0.4$
+    detect every drifting run with at most two false onsets. At
+    $\theta \geq 0.6$ the onset almost never fires.
+    \item \textbf{The sign of the lead time depends on $\theta$.} For $k = 3$
+    the median lead moves from $-12.5$ turns at $\theta = 0.2$ to $-6.5$,
+    $+5.0$, and $+11.5$ at $\theta = 0.3$, $0.4$, and $0.5$. The pattern for
+    $k = 5$ and $k = 7$ is the same. A higher threshold delays the onset while
+    the indicator is unchanged, so it creates apparent lead.
+\end{enumerate}
+
+An absolute lead time is therefore not a robust result on its own. The
+comparison of fire turns in Table~\ref{tab:seeds} does not depend on $\theta$
+and is the firmer basis for our conclusions.
+
+
+% ===========================================================================
+\section{Conclusion}
+\label{sec:conclusion}
+
+The prototype formalises the query-retrieve-revise loop as a discrete-time map,
+extracts five per-turn observables without architectural modification, applies
+classical early-warning indicators to each, and fits a Stuart--Landau normal
+form to the PCA-projected semantic trajectory. The main result is negative.
+Over 30 seeds, rising \textit{goal\_drift} variance fires a median of $6.5$
+turns after the heuristic onset, and later than it does in runs without drift.
+Other indicators have positive lead times, but mostly similar ones when there is
+no drift. The estimated Stuart--Landau parameter never changes sign in drifting
+runs. We therefore find no convincing evidence of critical slowing down before
+drift on this testbed.
+
+Two results are useful beyond that. First, lead times need a no-drift null: a
+detector defined by an indicator's own quantile always fires, and the sign of
+its lead can change with the onset threshold alone. Second, the variance trend
+of \textit{query\_novelty} separates drifting from non-drifting runs in
+retrospect (AUC $0.86$), through a decline that fails to occur.
+
+These findings are limited to a mock LLM on a 14-document corpus, in which
+drift is a gradual rise in the probability of off-topic terms. This process has
+no internal dynamics that would have to slow down, so the absence of classical
+precursors here does not rule them out in real agents. The onset label is also
+a proxy derived from one of the monitored signals, and both detrending and the
+quantile rule use the whole episode, so nothing here was tested online. We
+therefore present the framework as a diagnostic \emph{lens}, not a detector.
+Future work should test the \textit{query\_novelty} and
+\textit{retrieval\_offtopic} candidates on fresh seeds and on real LLMs, with
+independent drift labels and indicators computed only from past turns.
+
+% ===========================================================================
+
+
+% ---------------------------------------------------------------------------
+% References
+% ---------------------------------------------------------------------------
+\bibliographystyle{plain}
+\bibliography{references}
+
+% ---------------------------------------------------------------------------
+
+\end{document}
