@@ -615,9 +615,11 @@ headline metrics, because the onset label is itself uncertain. Reporting them
 would imply a precision the setup does not support; we instead report lead times,
 which are interpretable under the heuristic without overstating its accuracy.
 Two results from the literature shape how we do so. Boettiger and
-Hastings~\cite{boettiger2012prosecutor} show that testing warning signals only on
-systems known to have undergone a transition raises the rate of false positives,
-so we also run the agent without drift. Lenton et al.~\cite{lenton2012early}
+Hastings~\cite{boettiger2012prosecutor} show that simulated systems selected
+because they collapsed purely by chance tend to show rising variance and
+autocorrelation, as measured by Kendall-$\tau$, so studying only systems that
+underwent a transition invites false positives. We therefore also run the agent
+without drift and compare the two conditions. Lenton et al.~\cite{lenton2012early}
 examine how detrending, window length, and filtering bandwidth affect such
 signals, and we ablate window and bandwidth accordingly.
 
