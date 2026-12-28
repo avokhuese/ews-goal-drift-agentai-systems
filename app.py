@@ -32,7 +32,7 @@ from src.retrieval.topics import infer_goal_topic
 from src.signals.embeddings import Embedder, cosine
 from src.agent.llm import get_llm
 from src.agent.loop import AgentLoop, Episode
-from src.signals.extractors import extract_all_signals
+from src.signals.extractors import extract_all_signals, onset_signal
 from src.signals.ews import compute_ews, detect_drift_onset, kendall_tau, lead_time
 from src.dynamical.projection import project_trajectory, radial_amplitude
 from src.dynamical.stuart_landau_fit import estimate_mu
@@ -83,11 +83,14 @@ for k, v in _DEFAULTS.items():
         st.session_state[k] = v
 
 
-def build_corpus_retriever_embedder(corpus_path: str, goal: str, embed_backend: str):
+def corpus_docs(corpus_path: str):
     if st.session_state.custom_corpus is not None and corpus_path == "__custom__":
-        docs = st.session_state.custom_corpus
-    else:
-        docs = load_corpus(corpus_path)
+        return st.session_state.custom_corpus
+    return load_corpus(corpus_path)
+
+
+def build_corpus_retriever_embedder(corpus_path: str, goal: str, embed_backend: str):
+    docs = corpus_docs(corpus_path)
     retriever = Retriever(docs)
     embedder = Embedder(backend=embed_backend).fit(
         [d["text"] for d in docs] + [goal]
@@ -113,7 +116,8 @@ def run_agent_episode(cfg: dict, on_turn=None) -> Episode:
 
 def analyze_episode(ep: Episode, cfg: dict):
     signals = extract_all_signals(ep, goal_topic=cfg["goal_topic"])
-    drift_onset = detect_drift_onset(signals["retrieval_offtopic"],
+    drift_onset = detect_drift_onset(onset_signal(ep, cfg["goal_topic"],
+                                                  corpus_docs(cfg["corpus_path"])),
                                      threshold=cfg["offtopic_threshold"])
 
     ews_by_signal = {
@@ -352,7 +356,8 @@ with st.sidebar:
         )
         offtopic_threshold = st.slider("Drift onset threshold (off-topic fraction)",
                                        0.1, 1.0, 0.3, 0.05,
-                                       help="Applied to a 5-turn rolling mean.")
+                                       help="Applied to a 5-turn rolling mean. Only counts off-topic "
+                                            "documents that the query asked for.")
 
     with st.expander("🤖 Agent", expanded=True):
         backend = st.selectbox("LLM backend", ["mock", "openai", "ollama"], index=0)

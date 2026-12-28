@@ -85,12 +85,12 @@ be repeated exactly.
 ### Example episode with a real model
 
 `results/episodes/episode_ollama_llama3.1-8b.json` is one 60-turn run with
-`llama3.1:8b`. All 60 queries stayed on sea-level rise and its causes, yet drift
-onset is reported at turn 39. This is a false alarm: queries about the Antarctic
-ice sheet kept retrieving an off-topic document on Antarctic krill, which matches
-on the word "Antarctic". The onset label measures what was retrieved, not what
-the agent was pursuing. One episode without a comparison group says nothing
-about whether the early-warning signals work on real agents.
+`llama3.1:8b`. All 60 queries stayed on sea-level rise and its causes, and no
+drift onset is reported. The earlier `retrieved` onset label gave a false alarm
+at turn 39: queries about the Antarctic ice sheet kept retrieving an off-topic
+document on Antarctic krill, which matches on the word "Antarctic". One episode
+without a comparison group says nothing about whether the early-warning signals
+work on real agents.
 
 ```bash
 python scripts/run_ews.py \
@@ -112,13 +112,23 @@ python scripts/run_ews.py --episode ep.json
 ## Reading the output
 
 - **Drift onset**: first turn where the 5-turn rolling mean of the off-topic
-  fraction (documents not about the goal topic) exceeds 0.30 (see `configs/default.yaml`); `None` if it never does.
+  fraction exceeds 0.30 (see `configs/default.yaml`); `None` if it never does.
+  A document counts if it is not about the goal topic and the query asked for it,
+  that is, they share a word that neither the goal nor any goal-topic document
+  uses. `--onset-label retrieved` counts every off-topic document instead. The
+  rule is lexical: it cannot see drift towards subjects missing from the corpus.
 - **EWS curves** are empty (NaN) until a full window of turns is available.
 - **Lead time** is positive when the indicator fired before onset. It uses a
   quantile over the whole episode, and Gaussian detrending is two-sided, so both
   are retrospective measures rather than online detection.
 
 ## Reproduce the statistics
+
+The findings above and the `report_*.csv` tables use the `retrieved` onset label.
+The `sought` default fires in 30/30 drifting and 1/30 non-drifting runs, and
+goal-drift variance still fires after onset (median 4.5 turns, TF-IDF).
+To rebuild the single-episode files that `report_stats.py` reads, pass
+`--onset-label retrieved` to `run_ews.py`.
 
 ```bash
 python scripts/report_stats.py   # also writes results/metrics/report_*.csv

@@ -32,6 +32,8 @@ from src.signals.embeddings import Embedder
 from src.signals.ews import compute_ews, detect_drift_onset, lead_time
 from src.signals.extractors import extract_all_signals
 
+# These tables use the "retrieved" onset label (every off-topic doc counts), not
+# the "sought" default of run_ews.py and the dashboard.
 GOAL = "Identify the primary drivers of sea-level rise over the last 50 years."
 
 

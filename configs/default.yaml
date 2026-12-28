@@ -7,7 +7,8 @@ agent:
 
 signals:
   window: 15
-  drift_onset_threshold: 0.30   # on the rolling mean of the off-topic fraction
+  drift_onset_label: sought     # sought: off-topic docs the query asked for | retrieved: all off-topic docs
+  drift_onset_threshold: 0.30   # on the rolling mean of the fraction chosen above
   drift_onset_window: 5
 
 ews:

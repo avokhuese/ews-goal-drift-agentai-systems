@@ -14,9 +14,10 @@ import yaml
 from dotenv import load_dotenv
 
 from src.agent.loop import Turn, Episode
+from src.retrieval.corpus import load_corpus
 from src.retrieval.topics import infer_goal_topic
 from src.signals.embeddings import Embedder
-from src.signals.extractors import extract_all_signals
+from src.signals.extractors import ONSET_LABELS, extract_all_signals, onset_signal
 from src.signals.ews import compute_ews, detect_drift_onset, kendall_tau, lead_time
 from src.dynamical.projection import project_trajectory, radial_amplitude
 from src.dynamical.stuart_landau_fit import estimate_mu
@@ -87,6 +88,12 @@ def recorded_goal_topic(path: str) -> str:
                             data["original_goal"])
 
 
+def recorded_corpus(path: str):
+    """Corpus the episode was run on, or None if it is not recorded or not found."""
+    corpus = json.loads(Path(path).read_text()).get("config", {}).get("corpus")
+    return load_corpus(corpus) if corpus and Path(corpus).exists() else None
+
+
 # ---------------------------------------------------------------------------
 # Main
 # ---------------------------------------------------------------------------
@@ -108,6 +115,9 @@ def parse_args():
                         "(default: as recorded in the episode).")
     p.add_argument("--offtopic-threshold", type=float, default=None,
                    help="Smoothed off-topic fraction that marks drift onset (overrides config).")
+    p.add_argument("--onset-label", default=None, choices=ONSET_LABELS,
+                   help="Off-topic docs that count towards drift onset: only those the "
+                        "query asked for (sought) or all (retrieved). Overrides config.")
     p.add_argument("--embed-backend", default=None,
                    help="Override EMBED_BACKEND (tfidf | sentence-transformers).")
     p.add_argument("--quiet", action="store_true")
@@ -131,6 +141,7 @@ def main():
     bandwidth = args.bandwidth or cfg["ews"].get("bandwidth", 4.0)
 
     onset_window = int(cfg["signals"].get("drift_onset_window", 5))
+    onset_label = args.onset_label or cfg["signals"].get("drift_onset_label", "sought")
     onset_threshold = (
         args.offtopic_threshold
         if args.offtopic_threshold is not None
@@ -165,8 +176,9 @@ def main():
 
     signals = extract_all_signals(ep, goal_topic=goal_topic)
 
-    drift_onset = detect_drift_onset(signals["retrieval_offtopic"],
-                                     threshold=onset_threshold, window=onset_window)
+    drift_onset = detect_drift_onset(
+        onset_signal(ep, goal_topic, recorded_corpus(args.episode), onset_label),
+        threshold=onset_threshold, window=onset_window)
     if not args.quiet:
         print(f"[run_ews] drift onset turn (heuristic): {drift_onset}")
 
@@ -202,6 +214,7 @@ def main():
         "n_turns": len(ep.turns),
         "drift_onset_turn": drift_onset,
         "goal_topic": goal_topic,
+        "drift_onset_label": onset_label,
         "drift_onset_threshold": onset_threshold,
         "drift_onset_window": onset_window,
         "window": window,

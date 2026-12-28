@@ -1,3 +1,4 @@
+import json
 import subprocess
 import sys
 from pathlib import Path
@@ -13,7 +14,7 @@ from src.retrieval.retriever import Retriever
 from src.retrieval.topics import infer_goal_topic
 from src.signals.embeddings import Embedder
 from src.signals.ews import compute_ews, detect_drift_onset, kendall_tau, lead_time
-from src.signals.extractors import extract_all_signals, retrieval_offtopic_signal
+from src.signals.extractors import extract_all_signals, onset_signal, retrieval_offtopic_signal
 
 ROOT = Path(__file__).resolve().parents[1]
 GOAL = "Identify the primary drivers of sea-level rise over the last 50 years."
@@ -118,3 +119,45 @@ def test_settings_record_model_and_omit_ignored_values(monkeypatch):
     assert get_llm("ollama").settings()["model"] == "other"
     assert get_llm("mock", drift_pressure=0.5, seed=7).settings() == {
         "backend": "mock", "model": None, "drift_pressure": 0.5, "seed": 7}
+
+
+def _episode(queries):
+    docs = load_corpus(str(ROOT / "data/corpus.jsonl"))
+    retriever, turns = Retriever(docs), []
+    for i, q in enumerate(queries):
+        found = retriever.search(q, top_k=3)
+        turns.append(Turn(i, q, "u", [d["text"] for d in found], [d["topic"] for d in found]))
+    return Episode(GOAL, turns), docs
+
+
+ON_GOAL = ["What are the primary drivers of Antarctic ice sheet mass loss?"] * 10
+
+
+def test_incidental_offtopic_retrieval_is_not_drift():
+    ep, docs = _episode(ON_GOAL)
+    # Every turn retrieves the krill document, but only via the word "Antarctic"
+    assert detect_drift_onset(onset_signal(ep, "sea_level", docs, "retrieved")) == 4
+    assert detect_drift_onset(onset_signal(ep, "sea_level", docs)) is None
+
+
+@pytest.mark.parametrize("query", [
+    "How do Antarctic krill mating habits work?",
+    "How do flood insurance premiums affect coastal real estate?",
+])
+def test_offtopic_queries_are_drift(query):
+    ep, docs = _episode(ON_GOAL + [query] * 10)
+    assert detect_drift_onset(onset_signal(ep, "sea_level", docs)) in range(10, 15)
+
+
+def test_real_model_episode_has_no_false_onset(tmp_path):
+    def onset(*extra):
+        res = subprocess.run(
+            [sys.executable, "scripts/run_ews.py", "--embed-backend", "tfidf", "--episode",
+             "results/episodes/episode_ollama_llama3.1-8b.json",
+             "--output-dir", str(tmp_path), *extra],
+            cwd=str(ROOT), stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        assert res.returncode == 0, res.stdout.decode()
+        return json.loads((tmp_path / "metrics" / "ews_summary.json").read_text())["drift_onset_turn"]
+
+    assert onset() is None
+    assert onset("--onset-label", "retrieved") == 39

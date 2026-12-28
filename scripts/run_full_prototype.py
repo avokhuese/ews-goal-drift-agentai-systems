@@ -27,7 +27,7 @@ from src.retrieval.topics import infer_goal_topic
 from src.signals.embeddings import Embedder
 from src.agent.llm import get_llm
 from src.agent.loop import AgentLoop
-from src.signals.extractors import extract_all_signals
+from src.signals.extractors import extract_all_signals, onset_signal
 from src.signals.ews import compute_ews, detect_drift_onset
 from src.dynamical.projection import project_trajectory, radial_amplitude
 from src.dynamical.stuart_landau_fit import estimate_mu
@@ -61,7 +61,7 @@ def main():
 
     offt = signals["retrieval_offtopic"]
     drift_onset = detect_drift_onset(
-        offt,
+        onset_signal(ep, goal_topic, docs, cfg["signals"].get("drift_onset_label", "sought")),
         threshold=float(cfg["signals"].get("drift_onset_threshold", 0.30)),
         window=int(cfg["signals"].get("drift_onset_window", 5)),
     )

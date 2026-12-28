@@ -4,9 +4,12 @@ Turn observables → scalar time series. These are the signals on which EWS are 
 
 import numpy as np
 from collections import Counter
-from typing import Dict
+from typing import Any, Dict, List, Optional
 from src.signals.embeddings import cosine
 from src.agent.loop import Episode
+from src.retrieval.retriever import tokenize
+
+ONSET_LABELS = ("sought", "retrieved")
 
 
 def goal_drift_signal(ep: Episode) -> np.ndarray:
@@ -57,6 +60,47 @@ def retrieval_offtopic_signal(ep: Episode, goal_topic: str) -> np.ndarray:
         sum(1 for tp in t.evidence_topics if tp != goal_topic) / max(1, len(t.evidence_topics))
         for t in ep.turns
     ])
+
+
+def sought_offtopic_signal(ep: Episode, goal_topic: str,
+                           docs: Optional[List[Dict[str, Any]]] = None) -> np.ndarray:
+    """
+    Fraction of retrieved docs that are off-topic AND were asked for: the query
+    shares a word with the doc that neither the goal nor any goal-topic doc uses.
+
+    Keyword search also returns off-topic docs for on-goal queries, e.g. a krill
+    doc for "Antarctic ice sheet mass loss". Those say nothing about the agent's
+    intent, so they do not count. Without `docs` (the corpus), the goal's
+    vocabulary is taken from the goal-topic evidence seen during the episode.
+    """
+    if docs is not None:
+        goal_texts = [d["text"] for d in docs if d.get("topic", "unknown") == goal_topic]
+    else:
+        goal_texts = [text for t in ep.turns
+                      for text, tp in zip(t.evidence_texts, t.evidence_topics) if tp == goal_topic]
+    goal_words = set(tokenize(ep.original_goal)).union(*map(tokenize, goal_texts))
+
+    out = []
+    for t in ep.turns:
+        foreign = set(tokenize(t.query)) - goal_words
+        hits = sum(1 for text, tp in zip(t.evidence_texts, t.evidence_topics)
+                   if tp != goal_topic and foreign.intersection(tokenize(text)))
+        out.append(hits / max(1, len(t.evidence_topics)))
+    return np.array(out)
+
+
+def onset_signal(ep: Episode, goal_topic: str, docs: Optional[List[Dict[str, Any]]] = None,
+                 label: str = "sought") -> np.ndarray:
+    """
+    The series that drift onset is read from. "sought" counts off-topic docs the
+    query asked for; "retrieved" counts every off-topic doc, which is the
+    definition behind the tables in results/metrics/report_*.csv.
+    """
+    if label == "sought":
+        return sought_offtopic_signal(ep, goal_topic, docs)
+    if label == "retrieved":
+        return retrieval_offtopic_signal(ep, goal_topic)
+    raise ValueError(f"Unknown onset label: {label} (choose from {ONSET_LABELS})")
 
 
 def extract_all_signals(ep: Episode, goal_topic: str) -> Dict[str, np.ndarray]:
