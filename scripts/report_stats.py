@@ -27,7 +27,7 @@ from src.dynamical.projection import project_trajectory
 from src.dynamical.stuart_landau_fit import estimate_mu
 from src.retrieval.corpus import load_corpus
 from src.retrieval.retriever import Retriever
-from src.retrieval.topics import infer_goal_topic
+from src.retrieval.topics import infer_goal_topic, topic_keywords
 from src.signals.embeddings import Embedder
 from src.signals.ews import compute_ews, detect_drift_onset, lead_time
 from src.signals.extractors import extract_all_signals
@@ -130,6 +130,8 @@ def main():
     docs = load_corpus(str(ROOT / "data/corpus.jsonl"))
     topic = infer_goal_topic(docs, GOAL)
     retriever = Retriever(docs)
+    vocab = topic_keywords(docs)
+    off_words = {w for t, kws in vocab.items() if t != topic for w in kws} - set(vocab[topic])
     texts = [d["text"] for d in docs] + [GOAL]
     embedder = CachedEmbedder(args.embedder).fit(texts)
 
@@ -138,7 +140,11 @@ def main():
             llm = get_llm("mock", drift_pressure=dp, seed=seed, corpus=docs, goal=GOAL)
             ep = AgentLoop(retriever, embedder, llm, {"top_k": k}).run(GOAL, max_turns=60)
             Z = project_trajectory(ep)
-            yield extract_all_signals(ep, topic), {"mu": estimate_mu(Z), "r": np.linalg.norm(Z, axis=1)}
+            yield extract_all_signals(ep, topic), {"mu": estimate_mu(Z), "r": np.linalg.norm(Z, axis=1),
+                                                    "n_docs": [len(t.evidence_topics) for t in ep.turns],
+                                                    # the mock's on-goal query template
+                                                    "on_goal": [t.query for t in ep.turns
+                                                                if t.query.startswith("what is the contribution")]}
 
     runs = {(dp, k): list(episodes(dp, k)) for dp in (0.0, 0.9) for k in (3, 5, 7)}
 
@@ -163,6 +169,14 @@ def main():
         means = [s["goal_drift"].mean() for s, _ in runs[dp, 3]]
         off = [s["retrieval_offtopic"].mean() for s, _ in runs[dp, 3]]
         print(f"dp={dp}: mean goal_drift {np.mean(means):.3f}, mean offtopic {np.mean(off):.3f}")
+
+    for dp in (0.0, 0.9):
+        n_docs = np.concatenate([m["n_docs"] for _, m in runs[dp, 3]])
+        on_goal = [q for _, m in runs[dp, 3] for q in m["on_goal"]]
+        leak = np.mean([bool(off_words.intersection(q.split())) for q in on_goal])
+        print(f"dp={dp}: docs retrieved per turn at k=3 "
+              f"{ {n: f'{100 * np.mean(n_docs == n):.0f}%' for n in range(4)} }, "
+              f"on-goal queries with an off-topic word {100 * leak:.1f}%")
 
     # Null lead time: pair the onsets of drifting runs with the fire turns of the
     # SAME indicator in runs without drift. "First turn above own 90th percentile"
@@ -207,6 +221,16 @@ def main():
         auc_table.to_csv(metrics / "report_auc_difference.csv", index=False)
         print("AUC difference, TF-IDF minus MiniLM (paired bootstrap, 95% CI)")
         print(auc_table.round(3).to_string())
+
+    # Sensitivity of the median lead time to the fire quantile q.
+    q_table = pd.DataFrame([
+        {"signal": name, "indicator": ind,
+         **{f"q={q}": np.median([lead_time(o, compute_ews(s[name])[ind], q)
+                                 for o, (s, _) in zip(on, runs[0.9, 3])])
+            for q in (0.8, 0.85, 0.9, 0.95)}}
+        for name in signals for ind in ("variance", "autocorr")])
+    print("Median lead by fire quantile")
+    print(q_table.to_string())
 
     # Baselines: B2 = goal_drift above its own 90th percentile, B3 = random turn.
     # EWS curves exist only from turn 14 on, so B3 is also given for that range.

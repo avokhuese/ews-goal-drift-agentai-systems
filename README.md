@@ -7,8 +7,8 @@ understanding can drift from their original goal. This prototype tests whether
 that drift can be anticipated with classical early-warning signals (EWS). It
 extracts five observables per turn (goal drift, query novelty, query step
 distance, evidence entropy, retrieval off-topicness), computes rolling variance,
-lag-1 autocorrelation, skewness and their Kendall-τ trends, and fits a
-Stuart–Landau normal form to the PCA-projected trajectory. A corpus-aware mock
+lag-1 autocorrelation, skewness and their Kendall-τ trends, and estimates an
+effective Stuart–Landau parameter from the PCA-projected trajectory. A corpus-aware mock
 LLM lets drift be switched off, which gives a null condition.
 
 Main findings, over 30 seeds with and 30 without drift (TF-IDF embeddings unless
