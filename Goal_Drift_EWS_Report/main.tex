@@ -132,10 +132,11 @@ trajectories that are contractive, oscillatory, or
 exploratory~\cite{geometric2025}. Near a stability boundary, the
 Hopf bifurcation provides a canonical normal form, the
 Stuart-Landau equation, whose effective parameter \(\mu\) changes
-sign at the transition \cite{selivanov2012adaptive, thompson2004stuart}. The Stuart-Landau normal form has been used
-successfully as an early-warning substrate in physical
-systems~\cite{thompson2004stuart}, and its amplitude
-dynamics mirror the loss of goal coherence in agentic loops.
+sign at the transition \cite{selivanov2012adaptive, thompson2004stuart}. The Stuart-Landau model has been
+applied to transitions in fluid wakes~\cite{thompson2004stuart}, and
+early-warning indicators have been used to predict a subcritical Hopf bifurcation
+in a thermoacoustic system~\cite{gopalakrishnan2016early}. We ask whether the
+same tools carry over to the loss of goal coherence in agentic loops.
 
 \subsection{Contributions}
 \label{sec:intro:contrib}
@@ -205,7 +206,7 @@ The Jacobian of $G_t$ at such a fixed point governs local stability. If the
 spectral radius of $\partial G_t / \partial s$ is below one the fixed point is
 attracting; as it approaches one, the agent's recovery from perturbation slows
 down and the loop becomes sensitive to small perturbations
-\cite{guckenheimer1983nonlinear, strogatz2015nonlinear}.
+\cite{guckenheimer1983nonlinear, wiggins2003introduction}.
 
 In practice $s_t$ is not directly accessible-it lives in the LLM's residual
 stream. We therefore work with an \emph{observable} projection: at each turn
@@ -226,7 +227,7 @@ eigenvalues of \eqref{eq:loop} crosses the imaginary axis as a control
 parameter $\mu$ varies, the system undergoes a \emph{Hopf
 bifurcation}~\cite{guckenheimer1983nonlinear, victor2026ob}. Truncating the center-manifold
 expansion at cubic order yields the \emph{Stuart--Landau}
-equation~\cite{strogatz2015nonlinear}
+equation~\cite{wiggins2003introduction}
 %
 \begin{equation}
     \dot{z} \;=\; (\mu + i\omega)\, z \;-\; |z|^{2} z,
@@ -309,12 +310,13 @@ and we report $\tau$ for the variance and autocorrelation curves on every
 signal. The EWS is said to \emph{fire} at the first turn on which the
 indicator exceeds its own $q$-th quantile..
 
-Recent work has begun to port these indicators to AI systems.
+Related work applies these ideas to learning systems and to human groups.
 Khanh et al.~\cite{khanh2025effective} apply variance and
 autocorrelation monitoring as a regime-transition detector for
-sequential model behaviour, embedding the trajectory in a
-dynamical-coordinates frame in which classical critical slowing is
-recovered \cite{malyutina2026behave}. Our framework is compatible with this approach and adds a
+sequential model behaviour. Malyutina~\cite{malyutina2026behave} models
+interacting human groups as a complex dynamical system and reads a fitted
+stability margin as an early-warning quantity, noting that it overlaps with
+lag-1 autocorrelation. Our framework is compatible with these approaches and adds a
 per-turn signal set specific to the retrieval-augmented agent loop.
 
 %-----------------------------------------------------------------------------
@@ -357,7 +359,8 @@ top-10 most frequent terms as that document's keyword set. Keywords are
 grouped by the document's \texttt{topic} label, giving a per-topic vocabulary.
 Because the vocabulary is derived at construction time, changing the corpus
 changes the queries on the very next run, this is the property that makes
-the mock useful for testing corpus-sensitivity of the EWS (TC2).
+the mock useful for testing corpus-sensitivity of the EWS in
+future work.
 
 \textbf{Primary vs.\ off-topic topic inference.} The primary topic is the
 topic whose keyword set overlaps most with the tokenised original goal. All
@@ -391,7 +394,7 @@ $k_1 = 1.5$, $b = 0.75$. The top-$k$ documents are returned with their
 \texttt{topic} labels, which the signal extractors use downstream. Because
 BM25 is a bag-of-words model, retrieval behaviour is fully determined by the
 corpus and the query string, which makes the retrieval layer reproducible
-under a fixed seed \cite{malyutina2026behave, robertson2009bm25}.
+under a fixed seed.
 
 \textbf{Embedding.} The default embedder is TF-IDF fitted on the corpus
 plus the goal, which is deterministic, dependency-light, and interpretable.
@@ -503,8 +506,9 @@ leading two principal components. The projected coordinates
 $Z_t \in \mathbb{R}^{2}$ are treated as a phase-space surrogate for the
 complex Stuart-Landau variable $z$ of \eqref{eq:sl}. Writing
 $r_t = \|Z_t\|$ and applying \eqref{eq:mu_hat} with a five-turn smoothing
-kernel on $r_t$ gives the per-turn estimate $\hat{\mu}_t$. Based off Selivanov et al. \cite{selivanov2012adaptive}, we do not fit
-the full Stuart-Landau equation; the point of the estimator is only to
+kernel on $r_t$ gives the per-turn estimate $\hat{\mu}_t$. We do not fit
+the full Stuart-Landau equation, as used for example by Selivanov et
+al.~\cite{selivanov2012adaptive}; the point of the estimator is only to
 detect the sign change of $\hat{\mu}_t$, which is the qualitative
 signature of an approaching critical transition.
 
@@ -523,30 +527,18 @@ signature of an approaching critical transition.
 We evaluate the EWS pipeline along three axes: (i) whether the indicators
 fire before the heuristic drift onset, (ii) how the lead time distributes
 across seeds and configurations, and (iii) how robust those findings are to
-the free parameters of the analysis. This section specifies the test cases,
+the free parameters of the analysis. This section specifies the test corpus,
 baselines, metrics, and critically, the heuristic that supplies our
 onset label.
 
 %-----------------------------------------------------------------------------
-\subsection{Test Cases}
+\subsection{Test Corpus}
 
-\textbf{TC1: Synthetic corpus.} The shipped repository contains a
-small structured corpus of 14 documents spanning two topic families
-(\textit{sea\_level} and \textit{economics}) plus two \textit{noise} entries.
-The default goal is drawn from the first family. This configuration is fully
-deterministic given the seed.
-
-\textbf{TC2: User-supplied corpus.} The Streamlit dashboard accepts an
-arbitrary JSONL corpus. A corpus fingerprint (MD5 of sorted contents) is
-displayed so the operator can verify that a new corpus has been loaded. This
-test case exercises the corpus-aware mock LLM and changing the corpus changes the agent's vocabulary and
-therefore the observable trajectory.
-
-\textbf{TC3: Public benchmarks.} The corpus loader accepts any
-JSONL; substituting the
-goal-drift evaluation set of Arike et al.~\cite{arike2025evaluating} and Rana et al.~\cite{agentchangebench2025} yields
-a benchmark-grounded variant of TC1. We report results for TC3 only where
-benchmark licensing permits redistribution.
+All results use the synthetic corpus shipped with the repository: 14 documents
+spanning two topic families (\textit{sea\_level} and \textit{economics}) plus two
+\textit{noise} entries. The default goal is drawn from the first family. This
+configuration is fully deterministic given the seed. Other corpora and public
+benchmarks are left to future work (Section~\ref{sec:conclusion}).
 
 %-----------------------------------------------------------------------------
 \subsection{Baselines}
@@ -563,7 +555,9 @@ the same episode:
     the first turn where the goal-drift signal exceeds its own
     $90$th-percentile value over the episode.
     \item \textbf{B3: Random detector.} Fires at a uniformly sampled turn.
-    Its expected lead-time distribution establishes the null.
+    Its lead-time distribution gives a simple chance level. The stricter null
+    for each indicator is its own behaviour without drift
+    (Section~\ref{sec:results:seeds}).
 \end{itemize}
 
 A method is informative only if its lead-time distribution over seeds
@@ -656,9 +650,8 @@ We emphasise three limitations of \eqref{eq:onset}:
     may retrieve an off-topic document while remaining on goal, and vice
     versa.
     \item It is aligned with the mock LLM's drift mechanism by construction,
-    which risks circularity for TC1. We mitigate this by reporting TC3
-    (real-LLM) results separately and by treating the mock results as a
-    controlled upper bound rather than a claim about real agents.
+    which risks circularity. We therefore treat the mock results as a
+    controlled test of the indicators and make no claim about real agents.
     \item It depends on $\theta$. We therefore repeat all experiments over
     $\theta \in \{0.2, 0.3, 0.4, 0.5, 0.6, 0.7\}$ to give the sensitivity of
     median lead time to this choice.
@@ -843,7 +836,7 @@ The null condition also matters for lead times. The detector fires when an
 indicator first exceeds its \emph{own} 90th percentile, so it fires at some
 turn in every episode, whether or not there is drift. We therefore compare each
 median lead time $L$ with $L_0$, obtained from the same indicator in
-non-drifting runs. Table~\ref{tab:seeds} gives three findings.
+non-drifting runs. Table~\ref{tab:seeds} and the baselines give four findings.
 
 \begin{table*}[!t]
     \centering
@@ -886,6 +879,15 @@ onset and significantly \emph{later} than in non-drifting runs
 ($p < 0.001$), because its variance keeps growing while drift is under way.
 The simple threshold B2 has a median lead of $-2.0$ turns, so the rolling
 variance does not improve on the raw signal.
+
+\textbf{It does not beat a random detector either.} We sample B3 1000 times per
+onset. Its median lead is $+2.0$ turns (interquartile range $[-13, 17]$) when it
+may fire at any turn, and $-5.0$ ($[-17, 6]$) when restricted to turns
+$14$--$59$, where the rolling indicators are defined. The $-6.5$ turns of
+\textit{goal\_drift} variance are below both. B3 is nevertheless a lenient
+baseline: every $L_0$ in Table~\ref{tab:seeds} exceeds $-5.0$, because the
+quantile rule tends to fire early even without drift. We therefore judge
+positive leads against $L_0$.
 
 \textbf{Positive lead times are mostly not precursors.} Seven of the ten
 indicators have a positive median lead, up to $+12.5$ turns, but most have a
@@ -994,7 +996,13 @@ quantile rule use the whole episode, so nothing here was tested online. We
 therefore present the framework as a diagnostic \emph{lens}, not a detector.
 Future work should test the \textit{query\_novelty} and
 \textit{retrieval\_offtopic} candidates on fresh seeds and on real LLMs, with
-independent drift labels and indicators computed only from past turns.
+independent drift labels and indicators computed only from past turns. It should
+also go beyond the single synthetic corpus used here. The prototype already
+accepts any corpus of topic-labelled documents, so two extensions are direct:
+user-supplied corpora, to test how far the findings depend on vocabulary and
+topic structure, and tasks adapted from the goal-drift evaluation of Arike et
+al.~\cite{arike2025evaluating} and from
+AgentChangeBench~\cite{agentchangebench2025}, where licensing permits.
 
 % ===========================================================================
 
