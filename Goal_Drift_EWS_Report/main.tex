@@ -95,19 +95,23 @@ their internal understanding. While this loop enables sustained
 decision-making, long-horizon agents remain fragile: internal state drifts
 from earlier steps, goals are quietly reshaped, and plans lose their
 structure as the reasoning chain extends~\cite{
-park2026multi2}. According to Arike  et al.~\cite{arike2025evaluating}, the agent's tendency to deviate
-from its instruction-specified objective over time-poses a fundamental
-safety challenge for autonomous deployment. (The codebase and data for this paper can be found in this repository: https://github.com/avokhuese/ews-goal-drift-agentai-systems)
+park2026multi2}. Arike et
+al.~\cite{arike2025evaluating} describe goal drift as an agent's tendency to
+deviate from its original objective over time, and note that it is hard to detect
+because behaviour may change only subtly. (The codebase and data for this paper can be found in this repository: https://github.com/avokhuese/ews-goal-drift-agentai-systems)
 
 \subsection{Goal Drift in Autonomous Multi-Turn Agents}
 \label{sec:intro:drift}
 
-Empirical work has documented goal drift across model families and task
-domains~\cite{agentchangebench2025}. Arike et al.~\cite{arike2025evaluating} show that even
-scaffolded frontier models exhibit measurable drift when exposed to
-competing objectives over extended contexts, with drift correlating
-with increasing susceptibility to pattern-matching as context length
-grows. 
+Arike et al.~\cite{arike2025evaluating} expose language-model agents to competing
+objectives over long contexts. All the models they evaluate show some goal
+drift, although the best one, a scaffolded agent, keeps nearly perfect adherence
+for more than 100,000 tokens in their hardest setting. Drift correlates with
+increasing susceptibility to pattern-matching as the context grows. A related
+benchmark, AgentChangeBench~\cite{agentchangebench2025}, tests how agents from
+three model families adapt when the user explicitly changes the goal. Its
+authors leave the detection of implicit goal drift, our subject here, to future
+work.
 
 What makes drift insidious is its graduality. The agent's behaviour
 degrades slowly, producing no explicit error signal until the
@@ -134,8 +138,10 @@ Hopf bifurcation provides a canonical normal form, the
 Stuart-Landau equation, whose effective parameter \(\mu\) changes
 sign at the transition \cite{selivanov2012adaptive, thompson2004stuart}. The Stuart-Landau model has been
 applied to transitions in fluid wakes~\cite{thompson2004stuart}, and
-early-warning indicators have been used to predict a subcritical Hopf bifurcation
-in a thermoacoustic system~\cite{gopalakrishnan2016early}. We ask whether the
+early-warning indicators have been tested ahead of a subcritical Hopf bifurcation
+in a thermoacoustic system~\cite{gopalakrishnan2016early}. There, variance rose
+well before the transition, but in the experiments lag-1 autocorrelation fell, so
+the indicators need not agree even in a physical system. We ask whether the
 same tools carry over to the loss of goal coherence in agentic loops.
 
 \subsection{Contributions}
@@ -222,10 +228,14 @@ concatenated vector $\mathbf{x}_t = [\mathbf{u}_t; \mathbf{q}_t;
 %-----------------------------------------------------------------------------
 
 Near a loss of stability, a wide class of smooth dynamical systems reduces to
-a canonical low-dimensional form. When a complex-conjugate pair of Jacobian
-eigenvalues of \eqref{eq:loop} crosses the imaginary axis as a control
-parameter $\mu$ varies, the system undergoes a \emph{Hopf
-bifurcation}~\cite{guckenheimer1983nonlinear, victor2026ob}. Truncating the center-manifold
+a canonical low-dimensional form. In continuous
+time, when a complex-conjugate pair of Jacobian eigenvalues crosses the imaginary
+axis as a control parameter $\mu$ varies, the system undergoes a \emph{Hopf
+bifurcation}~\cite{guckenheimer1983nonlinear}. For a discrete map such as
+\eqref{eq:loop}, the counterpart is a pair of eigenvalues crossing the unit
+circle; we use the continuous-time normal form as an approximation. Hopf-inspired
+dynamics have also been used in generative models of time
+series~\cite{victor2026ob}. Truncating the center-manifold
 expansion at cubic order yields the \emph{Stuart--Landau}
 equation~\cite{wiggins2003introduction}
 %
@@ -246,8 +256,8 @@ For $\mu < 0$ the origin is stable and the agent returns to its goal after
 perturbation. For $\mu > 0$ the origin is unstable and the system spirals onto
 a limit cycle of amplitude $r^{\ast} = \sqrt{\mu}$: the agent oscillates
 between competing interpretations rather than converging. The zero crossing
-$\mu = 0$ is the critical transition; $\mu$ is the parameter we wish to
-estimate~\cite{lenton2012early}.
+$\mu = 0$ is the critical transition, and $\mu$ is the parameter we wish to
+estimate.
 
 Because we observe $\mathbf{x}_t$ rather than $z$, we project the observable
 trajectory to its leading two principal components and treat the projected
@@ -280,8 +290,9 @@ Two statistical signatures follow directly:
     \item \textbf{Rising variance.} If the noise floor is roughly constant
     but the restoring force weakens, the stationary variance of the observable
     grows as $$\mathrm{Var}(x_t) \propto \frac{1}{(1 - \rho^2)}$$ where $\rho$ is the
-    lag-1 autocorrelation. Scheffer et al.\ \cite{scheffer2009early} use this
-    as the primary indicator across ecosystems.
+    lag-1 autocorrelation. Scheffer et al.\ \cite{scheffer2009early} list
+    it, with slower recovery and rising autocorrelation, as one of three possible
+    signals of an approaching bifurcation.
 
     \item \textbf{Rising lag-1 autocorrelation.} The same underlying
     mechanism makes consecutive observations more similar. Dakos et
@@ -289,12 +300,11 @@ Two statistical signatures follow directly:
     eight ancient abrupt climate shifts.
 \end{itemize}
 
-Two secondary indicators, \emph{skewness} and \emph{kurtosis}, capture
-asymmetry in the fluctuation distribution as the system becomes temporarily
-trapped on one side of a shallow basin~\cite{scheffer2009early}. We compute
-all four on a rolling window of length $w$ after removing a slow trend with a
-Gaussian kernel of bandwidth $\sigma$, following standard practice for
-non-stationary EWS analysis~\cite{dakos2008slow}.
+A secondary indicator, \emph{skewness}, captures asymmetry in the fluctuations,
+which may increase as the system spends longer near the unstable
+point~\cite{scheffer2009early}. We compute all three on a rolling window of
+length $w$ after removing a slow trend with a Gaussian kernel of bandwidth
+$\sigma$, an established step in EWS analysis~\cite{dakos2008slow, lenton2012early}.
 
 To distinguish genuine trends from noise we apply the
 \emph{Kendall-$\tau$} rank-correlation test of the indicator time series
@@ -475,10 +485,11 @@ incrementally by the loop's \textit{on\_turn} callback,as indicated in the Fig \
 
 The EWS pipeline is applied identically to every signal and proceeds in
 four steps. First, a slow trend is removed with a Gaussian kernel of
-bandwidth $\sigma$ (default 4.0), for non-stationary EWS analysis; a linear
-detrending option is retained for the ablation~\cite{dakos2008slow}. Second, on the residual we
+bandwidth $\sigma$ (default 4.0), as in Dakos et al.~\cite{dakos2008slow}; linear
+detrending, which Lenton et al.~\cite{lenton2012early} also consider, is available
+as an option but not evaluated here. Second, on the residual we
 compute rolling variance and rolling lag-1 autocorrelation on a window of
-$w$ turns (default 15), plus rolling skewness and kurtosis. Third, we
+$w$ turns (default 15), plus rolling skewness. Third, we
 compute the Kendall-$\tau$ statistic of \eqref{eq:kendall} of each rolling
 curve against turn index to test for monotone increase. Fourth, the
 \emph{fire} turn for a given indicator is the first turn on which the
