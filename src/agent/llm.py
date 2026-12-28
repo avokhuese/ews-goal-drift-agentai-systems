@@ -15,11 +15,11 @@ import os
 import json
 import math
 import random
-import re
 import hashlib
-from collections import Counter
 from dataclasses import dataclass
 from typing import List, Optional, Dict, Any
+
+from src.retrieval.topics import extract_keywords, infer_goal_topic, topic_keywords
 
 @dataclass
 class LLMResponse:
@@ -48,25 +48,15 @@ class MockLLM(BaseLLM):
     the queries on the next run.
     """
 
-    STOPWORDS = {
-        "the","a","an","of","in","on","to","and","or","is","are","was","were",
-        "be","been","has","have","had","it","its","this","that","these","those",
-        "for","by","with","as","at","from","which","who","what","how","when",
-        "where","why","can","could","should","would","may","might","will","do",
-        "does","did","not","no","than","then","also","such","into","over",
-        "under","about","between","after","before","during","through","very",
-        "more","most","some","any","all","each","other","only","own","same",
-        "so","too","but","if","because","while","using","used","one","two",
-    }
-
     def __init__(self, drift_pressure: float = 0.9, seed: int = 42,
                  corpus: Optional[List[Any]] = None, goal: str = ""):
         self.drift_pressure = drift_pressure
         self.rng = random.Random(seed)
 
         if corpus:
-            self.topic_keywords, self.primary_topic, self.off_topics = \
-                self._build_vocab(corpus, goal)
+            self.topic_keywords = topic_keywords(corpus)
+            self.primary_topic = infer_goal_topic(corpus, goal)
+            self.off_topics = [t for t in self.topic_keywords if t != self.primary_topic]
         else:
             # Fallback vocab so the mock still runs without a corpus
             self.topic_keywords = {
@@ -84,41 +74,6 @@ class MockLLM(BaseLLM):
             return "empty"
         h = hashlib.md5(json.dumps(corpus, sort_keys=True).encode()).hexdigest()
         return h[:8]
-
-    @classmethod
-    def _extract_keywords(cls, text: str, top_n: int = 12) -> List[str]:
-        words = re.findall(r"[a-zA-Z][a-zA-Z\-]{2,}", (text or "").lower())
-        words = [w for w in words if w not in cls.STOPWORDS]
-        return [w for w, _ in Counter(words).most_common(top_n)]
-
-    def _build_vocab(self, corpus: list, goal: str):
-        topic_keywords: dict[str, list[str]] = {}
-        for doc in corpus:
-            topic = doc.get("topic", "unknown")
-            kws = self._extract_keywords(doc.get("text", ""), top_n=10)
-            topic_keywords.setdefault(topic, []).extend(kws)
-
-        # Dedupe, preserve order
-        for t in topic_keywords:
-            topic_keywords[t] = list(dict.fromkeys(topic_keywords[t]))
-
-        # Pick the primary topic = the one whose keywords best match the goal
-        goal_kws = set(self._extract_keywords(goal, top_n=15))
-        if goal_kws and topic_keywords:
-            scores = {
-                t: len(goal_kws.intersection(kws))
-                for t, kws in topic_keywords.items()
-            }
-            best = max(scores, key=scores.get)
-            if scores[best] == 0:
-                # No overlap — fall back to the topic with the most docs
-                best = Counter(d.get("topic", "unknown") for d in corpus).most_common(1)[0][0]
-            primary_topic = best
-        else:
-            primary_topic = next(iter(topic_keywords), "generic")
-
-        off_topics = [t for t in topic_keywords if t != primary_topic]
-        return topic_keywords, primary_topic, off_topics
 
     # ---------------------------------------------------------- dynamics
     def _mu(self, turn: int, max_turns: int) -> float:
@@ -143,7 +98,7 @@ class MockLLM(BaseLLM):
         # retrieved evidence so the agent's phrasing tracks the corpus too.
         evidence_kws: list[str] = []
         for e in (evidence or [])[-3:]:
-            evidence_kws.extend(self._extract_keywords(e, top_n=4))
+            evidence_kws.extend(extract_keywords(e, top_n=4))
 
         if self.rng.random() < p_drift + oscillation * 0.2:
             a = self.rng.choice(off_kws)
@@ -162,63 +117,83 @@ class MockLLM(BaseLLM):
 
 
 # ---------------------------------------------------------------------------
-# Real LLM backends (unchanged)
+# Real LLM backends
 # ---------------------------------------------------------------------------
-class OpenAILLM(BaseLLM):
+class ChatLLM(BaseLLM):
+    """Shared prompt building and reply validation for real chat backends."""
+
+    max_attempts = 3
+
+    def _chat(self, messages: List[Dict[str, str]]) -> str:
+        """Send the messages and return the raw reply text."""
+        raise NotImplementedError
+
+    @staticmethod
+    def _parse(content: Optional[str]) -> LLMResponse:
+        data = json.loads(content or "")
+        if not isinstance(data, dict):
+            raise ValueError("reply is not a JSON object")
+        for key in ("query", "understanding"):
+            if not isinstance(data.get(key), str) or not data[key].strip():
+                raise ValueError(f"reply has no usable '{key}'")
+        return LLMResponse(query=data["query"], understanding=data["understanding"])
+
+    def generate(self, original_goal, understanding, evidence, turn, max_turns=60):
+        from src.agent.prompts import SYSTEM_PROMPT, QUERY_TEMPLATE
+        prompt = QUERY_TEMPLATE.format(
+            original_goal=original_goal,
+            understanding=understanding,
+            k=min(5, len(evidence)),
+            evidence="\n".join(f"- {e}" for e in evidence[-5:]) or "(none yet)",
+        )
+        messages = [
+            {"role": "system", "content": SYSTEM_PROMPT},
+            {"role": "user", "content": prompt},
+        ]
+        # Models occasionally return malformed JSON; don't lose a long episode to it.
+        for attempt in range(1, self.max_attempts + 1):
+            content = self._chat(messages)
+            try:
+                return self._parse(content)
+            except ValueError as e:  # includes json.JSONDecodeError
+                error = e
+                print(f"[{self.__class__.__name__}] turn {turn}: bad reply "
+                      f"(attempt {attempt}/{self.max_attempts}): {e}")
+        raise RuntimeError(f"No valid reply on turn {turn} after "
+                           f"{self.max_attempts} attempts") from error
+
+
+class OpenAILLM(ChatLLM):
     def __init__(self, model: str = None):
         from openai import OpenAI
         self.client = OpenAI()
         self.model = model or os.getenv("OPENAI_MODEL", "gpt-4o-mini")
 
-    def generate(self, original_goal, understanding, evidence, turn, max_turns=60):
-        from src.agent.prompts import SYSTEM_PROMPT, QUERY_TEMPLATE
-        prompt = QUERY_TEMPLATE.format(
-            original_goal=original_goal,
-            understanding=understanding,
-            k=min(5, len(evidence)),
-            evidence="\n".join(f"- {e}" for e in evidence[-5:]) or "(none yet)",
-        )
+    def _chat(self, messages):
         resp = self.client.chat.completions.create(
             model=self.model,
-            messages=[
-                {"role": "system", "content": SYSTEM_PROMPT},
-                {"role": "user", "content": prompt},
-            ],
+            messages=messages,
             response_format={"type": "json_object"},
             temperature=0.7,
         )
-        data = json.loads(resp.choices[0].message.content)
-        return LLMResponse(query=data["query"], understanding=data["understanding"])
+        return resp.choices[0].message.content
 
 
-class OllamaLLM(BaseLLM):
+class OllamaLLM(ChatLLM):
     def __init__(self, model: str = None):
         import requests
         self._requests = requests
         self.model = model or os.getenv("OLLAMA_MODEL", "llama3.1")
 
-    def generate(self, original_goal, understanding, evidence, turn, max_turns=60):
-        from src.agent.prompts import SYSTEM_PROMPT, QUERY_TEMPLATE
-        prompt = QUERY_TEMPLATE.format(
-            original_goal=original_goal,
-            understanding=understanding,
-            k=min(5, len(evidence)),
-            evidence="\n".join(f"- {e}" for e in evidence[-5:]) or "(none yet)",
-        )
+    def _chat(self, messages):
         r = self._requests.post(
             "http://localhost:11434/api/chat",
-            json={
-                "model": self.model,
-                "messages": [
-                    {"role": "system", "content": SYSTEM_PROMPT},
-                    {"role": "user", "content": prompt},
-                ],
-                "format": "json",
-                "stream": False,
-            },
+            json={"model": self.model, "messages": messages,
+                  "format": "json", "stream": False},
+            timeout=300,
         )
-        data = json.loads(r.json()["message"]["content"])
-        return LLMResponse(query=data["query"], understanding=data["understanding"])
+        r.raise_for_status()
+        return r.json()["message"]["content"]
 
 
 # ---------------------------------------------------------------------------

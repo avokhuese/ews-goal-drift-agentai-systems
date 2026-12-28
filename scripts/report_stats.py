@@ -1,0 +1,162 @@
+#!/usr/bin/env python
+"""
+Compute every number quoted in Goal_Drift_EWS_Report from the current code.
+
+Reads the metrics written by run_ews.py for the representative episode, runs the
+mock agent over many seeds, and prints the results; the multi-seed tables are
+also saved as CSV under <results>/metrics/.
+"""
+import argparse
+import json
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+import numpy as np
+import pandas as pd
+from scipy.stats import mannwhitneyu
+
+from src.agent.llm import get_llm
+from src.agent.loop import AgentLoop
+from src.dynamical.projection import project_trajectory
+from src.dynamical.stuart_landau_fit import estimate_mu
+from src.retrieval.corpus import load_corpus
+from src.retrieval.retriever import Retriever
+from src.retrieval.topics import infer_goal_topic
+from src.signals.embeddings import Embedder
+from src.signals.ews import compute_ews, detect_drift_onset, lead_time
+from src.signals.extractors import extract_all_signals
+
+GOAL = "Identify the primary drivers of sea-level rise over the last 50 years."
+
+
+def iqr(x):
+    return "[%.1f, %.1f]" % tuple(np.percentile(x, [25, 75])) if len(x) else "-"
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--results", default=str(ROOT / "results"))
+    p.add_argument("--seeds", type=int, default=30)
+    args = p.parse_args()
+    metrics = Path(args.results) / "metrics"
+    pd.set_option("display.width", 200, "display.max_columns", 30)
+
+    # --- representative episode ---
+    summary = json.loads((metrics / "ews_summary.json").read_text())
+    signals = pd.read_csv(metrics / "signals.csv")
+    phase = pd.read_csv(metrics / "phase_space.csv")
+    onset = summary["drift_onset_turn"]
+    print(f"Representative episode: onset={onset}")
+    phases = {"pre": slice(0, onset), "post": slice(onset, None)}
+    print(pd.DataFrame({k: signals[s].mean() for k, s in phases.items()}).round(2))
+    print(pd.DataFrame({k: {"pc1": phase.pc1[s].mean(), "r": phase.r[s].mean(),
+                            "mu": phase.mu_hat[s].mean(), "mu_min": phase.mu_hat[s].min(),
+                            "mu_max": phase.mu_hat[s].max()}
+                        for k, s in phases.items()}).T.round(2))
+    print(pd.DataFrame({n: {c: summary[f"{c}__{n}"] for c in (
+        "tau_variance", "tau_autocorr", "lead_turns_variance", "lead_turns_autocorr")}
+        for n in signals}).T.round(2))
+
+    # --- multi-seed ---
+    docs = load_corpus(str(ROOT / "data/corpus.jsonl"))
+    topic = infer_goal_topic(docs, GOAL)
+    retriever = Retriever(docs)
+    embedder = Embedder("tfidf").fit([d["text"] for d in docs] + [GOAL])
+
+    def episodes(dp, k):
+        for seed in range(args.seeds):
+            llm = get_llm("mock", drift_pressure=dp, seed=seed, corpus=docs, goal=GOAL)
+            ep = AgentLoop(retriever, embedder, llm, {"top_k": k}).run(GOAL, max_turns=60)
+            yield extract_all_signals(ep, topic), estimate_mu(project_trajectory(ep))
+
+    runs = {(dp, k): list(episodes(dp, k)) for dp in (0.0, 0.9) for k in (3, 5, 7)}
+
+    rows, rng = [], np.random.RandomState(0)
+    for dp in (0.0, 0.9):
+        for name in signals:
+            ews = [compute_ews(s[name]) for s, _ in runs[dp, 3]]
+            on = [detect_drift_onset(s["retrieval_offtopic"]) for s, _ in runs[dp, 3]]
+            row = {"drift_pressure": dp, "signal": name}
+            for ind in ("variance", "autocorr"):
+                tau = [e[f"tau_{ind}"] for e in ews]
+                lead = [l for l in (lead_time(o, e[ind]) for o, e in zip(on, ews)) if l is not None]
+                row.update({f"tau_{ind}": np.mean(tau), f"sd_{ind}": np.std(tau),
+                            f"lead_{ind}": np.median(lead) if lead else np.nan,
+                            f"iqr_{ind}": iqr(lead)})
+            rows.append(row)
+    seeds = pd.DataFrame(rows)
+    seeds.to_csv(metrics / "report_seeds.csv", index=False)
+    print(seeds.round(2).to_string())
+
+    for dp in (0.0, 0.9):
+        means = [s["goal_drift"].mean() for s, _ in runs[dp, 3]]
+        off = [s["retrieval_offtopic"].mean() for s, _ in runs[dp, 3]]
+        print(f"dp={dp}: mean goal_drift {np.mean(means):.3f}, mean offtopic {np.mean(off):.3f}")
+
+    # Null lead time: pair the onsets of drifting runs with the fire turns of the
+    # SAME indicator in runs without drift. "First turn above own 90th percentile"
+    # fires at some turn in every run, so this is what a useless indicator scores.
+    on = np.array([detect_drift_onset(s["retrieval_offtopic"]) for s, _ in runs[0.9, 3]])
+    null_rows = []
+    for name in signals:
+        for ind in ("variance", "autocorr"):
+            fire = {dp: -np.array([lead_time(0, compute_ews(s[name])[ind]) for s, _ in runs[dp, 3]])
+                    for dp in (0.0, 0.9)}
+            _, pval = mannwhitneyu(fire[0.9], fire[0.0], alternative="two-sided")
+            null = np.subtract.outer(on, fire[0.0]).ravel()
+            # AUC = P(tau with drift > tau without drift); 0.5 is chance.
+            tau = {dp: [compute_ews(s[name])[f"tau_{ind}"] for s, _ in runs[dp, 3]]
+                   for dp in (0.0, 0.9)}
+            u_tau, p_tau = mannwhitneyu(tau[0.9], tau[0.0], alternative="two-sided")
+            null_rows.append({"signal": name, "indicator": ind,
+                              "tau_drift": np.mean(tau[0.9]), "sd_drift": np.std(tau[0.9]),
+                              "tau_null": np.mean(tau[0.0]), "sd_null": np.std(tau[0.0]),
+                              "auc": u_tau / (len(tau[0.9]) * len(tau[0.0])), "p_tau": p_tau,
+                              "fire_drift": np.median(fire[0.9]), "fire_null": np.median(fire[0.0]),
+                              "lead": np.median(on - fire[0.9]), "null_lead": np.median(null),
+                              "early_pct": 100 * np.mean(on - fire[0.9] > 0),
+                              "null_early_pct": 100 * np.mean(null > 0), "p_fire": pval})
+    null_table = pd.DataFrame(null_rows)
+    null_table.to_csv(metrics / "report_drift_vs_null.csv", index=False)
+    print(null_table.round(3).to_string())
+
+    # Baselines: B2 = goal_drift above its own 90th percentile, B3 = random turn.
+    # EWS curves exist only from turn 14 on, so B3 is also given for that range.
+    on = [detect_drift_onset(s["retrieval_offtopic"]) for s, _ in runs[0.9, 3]]
+    b2 = [l for l in (lead_time(o, s["goal_drift"]) for o, (s, _) in zip(on, runs[0.9, 3]))
+          if l is not None]
+    ons = np.array([o for o in on if o is not None])
+    for label, lead in (("B2", b2), ("B3 turns 0-59", np.repeat(ons, 1000) - rng.randint(0, 60, 1000 * len(ons))),
+                        ("B3 turns 14-59", np.repeat(ons, 1000) - rng.randint(14, 60, 1000 * len(ons)))):
+        print(f"{label}: median lead {np.median(lead):.1f} IQR {iqr(lead)}")
+    print("mu_hat min over all seeds:", {dp: round(min(m.min() for _, m in runs[dp, 3]), 3)
+                                         for dp in (0.0, 0.9)})
+
+    grid = []
+    for (dp, k), eps in runs.items():
+        for theta in (0.2, 0.3, 0.4, 0.5, 0.6, 0.7):
+            on = [detect_drift_onset(s["retrieval_offtopic"], theta) for s, _ in eps]
+            lead = [l for l in (lead_time(o, compute_ews(s["goal_drift"])["variance"])
+                                for o, (s, _) in zip(on, eps)) if l is not None]
+            fired = [o for o in on if o is not None]
+            grid.append({"drift_pressure": dp, "k": k, "theta": theta, "fired": len(fired),
+                         "median_onset": np.median(fired) if fired else np.nan,
+                         "median_lead": np.median(lead) if lead else np.nan})
+    grid = pd.DataFrame(grid)
+    grid.to_csv(metrics / "report_threshold_grid.csv", index=False)
+    print(grid.to_string())
+
+    for param, values in (("window", (5, 10, 15, 20, 30)), ("bandwidth", (1, 2, 3, 4, 5, 8, 15))):
+        for v in values:
+            rep = compute_ews(signals["goal_drift"].values, **{param: v})["tau_variance"]
+            t = {dp: [compute_ews(s["goal_drift"], **{param: v})["tau_variance"]
+                      for s, _ in runs[dp, 3]] for dp in (0.0, 0.9)}
+            print(f"{param}={v}: episode {rep:+.2f} | drift {np.mean(t[0.9]):+.2f}±{np.std(t[0.9]):.2f}"
+                  f" | no drift {np.mean(t[0.0]):+.2f}±{np.std(t[0.0]):.2f}")
+
+
+if __name__ == "__main__":
+    main()

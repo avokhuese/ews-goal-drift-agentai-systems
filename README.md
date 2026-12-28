@@ -1,56 +1,107 @@
 # Early-Warning Signals for Critical Transitions in Agentic AI Systems
+
 ## Project Summary
-Multi-turn large language model (LLM) agents that iteratively query structured
-sources, retrieve evidence, and revise their understanding can silently drift
-from their original goal. We ask whether such drift can be anticipated as a
-loss of stability in a low-dimensional dynamical system, and we build a
-reproducible prototype to test this. The agent loop is formalised as a
-discrete-time map on semantic space. We extract five per-turn observables
-without architectural modification; goal drift, query novelty, query step
-distance, evidence entropy, and retrieval off-topicness, and apply classical
-early-warning indicators (rolling variance, lag-1 autocorrelation, skewness,
-and Kendall-rank trends) to each. A Stuart-Landau normal form is fitted to
-the PCA-projected semantic trajectory as a diagnostic for a Hopf-type critical
-transition. The prototype ships a corpus-aware mock LLM backends behind one loop. On a representative 60-turn episode we observe a sharp regime
-change in the semantic channel and strongly heterogeneous early-warning
-behaviour: goal drift and retrieval off-topicness show rising variance
-(Kendall-rank = +0.67$) while query novelty and evidence entropy
-move in the opposite direction, and lag-1 autocorrelation is flat or negative
-on every signal. No single observable is a reliable detector, which motivates
-multi-signal monitoring. 
 
-## How to Run
+Multi-turn LLM agents that query sources, retrieve evidence, and revise their
+understanding can drift from their original goal. This prototype tests whether
+that drift can be anticipated with classical early-warning signals (EWS). It
+extracts five observables per turn (goal drift, query novelty, query step
+distance, evidence entropy, retrieval off-topicness), computes rolling variance,
+lag-1 autocorrelation, skewness and their Kendall-τ trends, and fits a
+Stuart–Landau normal form to the PCA-projected trajectory. A corpus-aware mock
+LLM lets drift be switched off, which gives a null condition.
+
+Main findings, over 30 seeds with and 30 without drift:
+
+- The drift onset label fires in 30/30 drifting and 2/30 non-drifting runs.
+- Rising goal-drift variance, the textbook precursor, fires a median of 6.5
+  turns *after* onset.
+- Most indicators with a positive lead time fire about as early without drift,
+  so lead times need a no-drift null.
+- The variance trend of query novelty separates the two conditions (AUC 0.86),
+  but only in retrospect.
+
+The full report is in
+[`Goal_Drift_EWS_Report/main.pdf`](Goal_Drift_EWS_Report/main.pdf).
+
+## Install
+
+```bash
 pip install -r requirements.txt
+cp .env.example .env    # optional: backend, model and API key settings
+```
 
-## Default: mock LLM, TF-IDF embeddings, no API key needed
+`.env` is loaded by the scripts and the dashboard; real environment variables
+take precedence over it.
+
+## Run
+
+```bash
+# End to end. Default: mock LLM, TF-IDF embeddings, no API key needed
 python scripts/run_full_prototype.py
 
+# Better embeddings
+EMBED_BACKEND=sentence-transformers python scripts/run_full_prototype.py
 
-## Better embeddings
-export EMBED_BACKEND=sentence-transformers
-python scripts/run_full_prototype.py
+# Dashboard
+streamlit run app.py
+```
 
-## Produce one episode
+Or in two steps, from the repository root:
+
+```bash
+# Produce one episode
 python scripts/run_agent.py \
     --goal "Identify the primary drivers of sea-level rise over the last 50 years." \
     --max-turns 60 --backend mock --seed 42 \
     --output results/episodes/episode_seed42.json
 
-## Analyze it
+# Analyze it
 python scripts/run_ews.py \
     --episode results/episodes/episode_seed42.json \
     --output-dir results \
     --window 15 --detrend gaussian --bandwidth 4.0
 
-## Swap embedder without re-running the agent (episode JSON is embedder-agnostic)
+# Swap embedder without re-running the agent (episode JSON is embedder-agnostic)
 EMBED_BACKEND=sentence-transformers python scripts/run_ews.py \
     --episode results/episodes/episode_seed42.json \
     --output-dir results_st
 
-## Real LLM
+# Real LLM (openai or ollama)
 LLM_BACKEND=openai OPENAI_API_KEY=sk-... python scripts/run_agent.py \
     --max-turns 40 --output results/episodes/episode_openai.json
 python scripts/run_ews.py --episode results/episodes/episode_openai.json
+```
 
-## Run Streamlit dashboard.
-streamlit run app.py
+## Custom corpus
+
+One JSON object per line with `text` and `topic`. The goal's topic is inferred by
+keyword overlap and every other topic counts as off-topic; override it with
+`--goal-topic` if the inference is wrong:
+
+```bash
+python scripts/run_agent.py --corpus data/artificial_intelligence.jsonl \
+    --goal "How should machine learning models be evaluated?" --goal-topic evaluation --output ep.json
+python scripts/run_ews.py --episode ep.json
+```
+
+## Reading the output
+
+- **Drift onset**: first turn where the 5-turn rolling mean of the off-topic
+  fraction (documents not about the goal topic) exceeds 0.30 (see `configs/default.yaml`); `None` if it never does.
+- **EWS curves** are empty (NaN) until a full window of turns is available.
+- **Lead time** is positive when the indicator fired before onset. It uses a
+  quantile over the whole episode, and Gaussian detrending is two-sided, so both
+  are retrospective measures rather than online detection.
+
+## Reproduce the report's statistics
+
+```bash
+python scripts/report_stats.py   # also writes results/metrics/report_*.csv
+```
+
+## Tests
+
+```bash
+pytest
+```

@@ -4,15 +4,18 @@ import argparse
 import json
 import os
 import sys
+from collections import Counter
 from pathlib import Path
 
 # Make `src` importable when running from the repo root
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import yaml
+from dotenv import load_dotenv
 
 from src.retrieval.corpus import load_corpus
 from src.retrieval.retriever import Retriever
+from src.retrieval.topics import infer_goal_topic
 from src.signals.embeddings import Embedder
 from src.agent.llm import get_llm
 from src.agent.loop import AgentLoop
@@ -29,6 +32,8 @@ def parse_args():
     p.add_argument("--seed", type=int, default=None, help="Random seed (mock LLM).")
     p.add_argument("--top-k", type=int, default=None, help="Docs retrieved per query.")
     p.add_argument("--corpus", default="data/corpus.jsonl", help="Path to corpus JSONL.")
+    p.add_argument("--goal-topic", default=None,
+                   help="Corpus topic of the goal (default: inferred by keyword overlap).")
     p.add_argument("--embed-backend", default=None,
                    help="tfidf (default) | sentence-transformers")
     p.add_argument("--output", default="results/episodes/episode.json",
@@ -38,6 +43,7 @@ def parse_args():
 
 
 def main():
+    load_dotenv()
     args = parse_args()
 
     # --- config ---
@@ -68,13 +74,19 @@ def main():
 
     # --- corpus + retriever + embedder ---
     docs = load_corpus(args.corpus)
+    topics = {d.get("topic", "unknown") for d in docs}
+    goal_topic = args.goal_topic or infer_goal_topic(docs, original_goal)
+    if goal_topic not in topics:
+        raise SystemExit(f"[run_agent] goal topic '{goal_topic}' is not in the corpus "
+                         f"(topics: {sorted(topics)})")
     retriever = Retriever(docs)
     embedder = Embedder().fit(
         [d["text"] for d in docs] + [original_goal]
     )
 
     # --- LLM ---
-    llm = get_llm(backend, drift_pressure=drift_pressure, seed=seed)
+    llm = get_llm(backend, drift_pressure=drift_pressure, seed=seed,
+                  corpus=docs, goal=original_goal)
 
     # --- loop ---
     agent_cfg = {
@@ -107,6 +119,7 @@ def main():
             "seed": seed,
             "embed_backend": embedder.backend,
             "corpus": args.corpus,
+            "goal_topic": goal_topic,
         },
         "turns": [
             {
@@ -123,12 +136,10 @@ def main():
 
     # --- console summary ---
     if not args.quiet:
-        n_offtopic_turns = sum(
-            1 for t in ep.turns
-            if any(tp != "sea_level" for tp in t.evidence_topics)
-        )
+        counts = Counter(tp for t in ep.turns for tp in t.evidence_topics)
         print(f"[run_agent] ran {len(ep.turns)} turns")
-        print(f"[run_agent] turns with any off-topic retrieval: {n_offtopic_turns}")
+        print(f"[run_agent] retrieved docs by topic: {dict(counts.most_common())} "
+              f"(goal topic: {goal_topic})")
         print(f"[run_agent] saved -> {out_path}")
 
 

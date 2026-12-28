@@ -12,6 +12,8 @@ from typing import List
 class Embedder:
     def __init__(self, backend: str = None):
         self.backend = backend or os.getenv("EMBED_BACKEND", "tfidf")
+        if self.backend not in ("tfidf", "sentence-transformers"):
+            raise ValueError(f"Unknown embedding backend: {self.backend}")
         self._st_model = None
         self._tfidf = None
         self._fitted = False

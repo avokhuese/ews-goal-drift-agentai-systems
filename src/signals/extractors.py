@@ -39,7 +39,7 @@ def evidence_entropy_signal(ep: Episode) -> np.ndarray:
         counts = Counter(t.evidence_topics)
         p = np.array(list(counts.values()), dtype=float)
         p /= p.sum()
-        out.append(float(-np.sum(p * np.log(p + 1e-12))))
+        out.append(max(0.0, float(-np.sum(p * np.log(p)))))
     return np.array(out)
 
 
@@ -51,19 +51,19 @@ def query_step_distance_signal(ep: Episode) -> np.ndarray:
     return np.array(dists)
 
 
-def retrieval_offtopic_signal(ep: Episode, off_topic_label: str = "economics") -> np.ndarray:
-    """Fraction of retrieved docs labeled as off-topic (a proxy for silent drift)."""
+def retrieval_offtopic_signal(ep: Episode, goal_topic: str) -> np.ndarray:
+    """Fraction of retrieved docs whose topic is not the goal topic (a proxy for silent drift)."""
     return np.array([
-        sum(1 for tp in t.evidence_topics if tp == off_topic_label) / max(1, len(t.evidence_topics))
+        sum(1 for tp in t.evidence_topics if tp != goal_topic) / max(1, len(t.evidence_topics))
         for t in ep.turns
     ])
 
 
-def extract_all_signals(ep: Episode) -> Dict[str, np.ndarray]:
+def extract_all_signals(ep: Episode, goal_topic: str) -> Dict[str, np.ndarray]:
     return {
         "goal_drift": goal_drift_signal(ep),
         "query_novelty": query_novelty_signal(ep),
         "evidence_entropy": evidence_entropy_signal(ep),
         "query_step_distance": query_step_distance_signal(ep),
-        "retrieval_offtopic": retrieval_offtopic_signal(ep),
+        "retrieval_offtopic": retrieval_offtopic_signal(ep, goal_topic),
     }

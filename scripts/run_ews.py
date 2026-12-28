@@ -11,11 +11,13 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import numpy as np
 import pandas as pd
 import yaml
+from dotenv import load_dotenv
 
 from src.agent.loop import Turn, Episode
+from src.retrieval.topics import infer_goal_topic
 from src.signals.embeddings import Embedder
 from src.signals.extractors import extract_all_signals
-from src.signals.ews import compute_ews, kendall_tau
+from src.signals.ews import compute_ews, detect_drift_onset, kendall_tau, lead_time
 from src.dynamical.projection import project_trajectory, radial_amplitude
 from src.dynamical.stuart_landau_fit import estimate_mu
 from src.viz.plots import (
@@ -28,7 +30,7 @@ from src.viz.plots import (
 # ---------------------------------------------------------------------------
 # Episode reconstruction
 # ---------------------------------------------------------------------------
-def load_episode(path: str, embedder: Embedder, off_topic_labels=("economics",)) -> Episode:
+def load_episode(path: str, embedder: Embedder) -> Episode:
     """
     Rebuild an Episode object from a saved JSON. Queries, understandings and
     evidence texts are re-embedded here so the EWS step is independent of the
@@ -73,36 +75,16 @@ def load_episode(path: str, embedder: Embedder, off_topic_labels=("economics",))
     return ep
 
 
-# ---------------------------------------------------------------------------
-# Drift onset heuristic (ground-truth-like label for evaluation)
-# ---------------------------------------------------------------------------
-def detect_drift_onset(signals: dict, threshold: float = 0.5) -> int | None:
-    """
-    Drift onset = first turn where the off-topic retrieval fraction exceeds
-    `threshold`. For the mock LLM this coincides with the effective Hopf
-    bifurcation; for a real LLM it is a heuristic ground-truth label.
-    """
-    offt = signals.get("retrieval_offtopic")
-    if offt is None:
-        return None
-    idx = np.where(offt > threshold)[0]
-    return int(idx[0]) if len(idx) else None
-
-
-def detection_lag(drift_onset: int | None, ews_curve: np.ndarray,
-                  ews_threshold_quantile: float = 0.9) -> int | None:
-    """
-    First turn where the EWS curve exceeds its own high quantile — as a proxy
-    for 'the EWS fired'. Returns the signed lead time (drift_onset - ews_fire).
-    Positive => EWS fired before drift onset (good).
-    """
-    if drift_onset is None or len(ews_curve) < 4:
-        return None
-    thresh = np.quantile(ews_curve, ews_threshold_quantile)
-    idx = np.where(ews_curve > thresh)[0]
-    if len(idx) == 0:
-        return None
-    return int(drift_onset - idx[0])
+def recorded_goal_topic(path: str) -> str:
+    """Goal topic saved with the episode, or inferred from its evidence for old files."""
+    data = json.loads(Path(path).read_text())
+    saved = data.get("config", {}).get("goal_topic")
+    if saved:
+        return saved
+    evidence = {text: topic for t in data["turns"]
+                for text, topic in zip(t["evidence_texts"], t["evidence_topics"])}
+    return infer_goal_topic([{"text": k, "topic": v} for k, v in evidence.items()],
+                            data["original_goal"])
 
 
 # ---------------------------------------------------------------------------
@@ -121,10 +103,11 @@ def parse_args():
                    help="Detrending method (overrides config).")
     p.add_argument("--bandwidth", type=float, default=None,
                    help="Gaussian bandwidth (overrides config).")
-    p.add_argument("--offtopic-label", default="economics",
-                   help="Topic label treated as off-topic for the retrieval signal.")
-    p.add_argument("--offtopic-threshold", type=float, default=0.5,
-                   help="Fraction of off-topic retrieved docs that marks drift onset.")
+    p.add_argument("--goal-topic", default=None,
+                   help="Topic of the goal; every other topic is off-topic "
+                        "(default: as recorded in the episode).")
+    p.add_argument("--offtopic-threshold", type=float, default=None,
+                   help="Smoothed off-topic fraction that marks drift onset (overrides config).")
     p.add_argument("--embed-backend", default=None,
                    help="Override EMBED_BACKEND (tfidf | sentence-transformers).")
     p.add_argument("--quiet", action="store_true")
@@ -132,6 +115,7 @@ def parse_args():
 
 
 def main():
+    load_dotenv()
     args = parse_args()
 
     if args.embed_backend:
@@ -145,6 +129,13 @@ def main():
     window = args.window or cfg["signals"].get("window", 15)
     detrend_method = args.detrend or cfg["ews"].get("detrend", "gaussian")
     bandwidth = args.bandwidth or cfg["ews"].get("bandwidth", 4.0)
+
+    onset_window = int(cfg["signals"].get("drift_onset_window", 5))
+    onset_threshold = (
+        args.offtopic_threshold
+        if args.offtopic_threshold is not None
+        else float(cfg["signals"].get("drift_onset_threshold", 0.30))
+    )
 
     out_dir = Path(args.output_dir)
     (out_dir / "metrics").mkdir(parents=True, exist_ok=True)
@@ -163,17 +154,19 @@ def main():
               f"detrend={detrend_method}  bandwidth={bandwidth}")
 
     # --- signals ---
-    signals = extract_all_signals(ep)
+    if window > len(ep.turns):
+        print(f"[run_ews] WARNING: window={window} exceeds the {len(ep.turns)}-turn "
+              f"episode; EWS curves will be empty.")
+    topics = {tp for t in ep.turns for tp in t.evidence_topics}
+    goal_topic = args.goal_topic or recorded_goal_topic(args.episode)
+    if goal_topic not in topics:
+        print(f"[run_ews] WARNING: no evidence labelled '{goal_topic}' in this "
+              f"episode (topics: {sorted(topics)}); see --goal-topic.")
 
-    # Recompute the off-topic signal with the user-specified label
-    if args.offtopic_label != "economics":
-        signals["retrieval_offtopic"] = np.array([
-            sum(1 for tp in t.evidence_topics if tp == args.offtopic_label)
-            / max(1, len(t.evidence_topics))
-            for t in ep.turns
-        ])
+    signals = extract_all_signals(ep, goal_topic=goal_topic)
 
-    drift_onset = detect_drift_onset(signals, threshold=args.offtopic_threshold)
+    drift_onset = detect_drift_onset(signals["retrieval_offtopic"],
+                                     threshold=onset_threshold, window=onset_window)
     if not args.quiet:
         print(f"[run_ews] drift onset turn (heuristic): {drift_onset}")
 
@@ -208,6 +201,9 @@ def main():
         "episode": str(args.episode),
         "n_turns": len(ep.turns),
         "drift_onset_turn": drift_onset,
+        "goal_topic": goal_topic,
+        "drift_onset_threshold": onset_threshold,
+        "drift_onset_window": onset_window,
         "window": window,
         "detrend": detrend_method,
         "bandwidth": bandwidth,
@@ -216,10 +212,8 @@ def main():
     for name, ews in ews_by_signal.items():
         summary[f"tau_variance__{name}"] = float(kendall_tau(ews["variance"]))
         summary[f"tau_autocorr__{name}"] = float(kendall_tau(ews["autocorr"]))
-        summary[f"lead_turns_variance__{name}"] = detection_lag(
-            drift_onset, ews["variance"], 0.9)
-        summary[f"lead_turns_autocorr__{name}"] = detection_lag(
-            drift_onset, ews["autocorr"], 0.9)
+        summary[f"lead_turns_variance__{name}"] = lead_time(drift_onset, ews["variance"])
+        summary[f"lead_turns_autocorr__{name}"] = lead_time(drift_onset, ews["autocorr"])
 
     pd.DataFrame([summary]).to_csv(out_dir / "metrics" / "ews_summary.csv", index=False)
     (out_dir / "metrics" / "ews_summary.json").write_text(json.dumps(summary, indent=2))

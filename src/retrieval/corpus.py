@@ -23,44 +23,45 @@ DEFAULT_DOCS = [
 ]
 
 
-def build_default_corpus(path: str = "data/corpus.jsonl", force: bool = False) -> None:
+DEFAULT_PATH = "data/corpus.jsonl"
+
+
+def build_default_corpus(path: str = DEFAULT_PATH, force: bool = False) -> None:
     """Create a small structured corpus if it doesn't exist OR is empty."""
     p = Path(path)
-    p.parent.mkdir(parents=True, exist_ok=True)
-
-    # Rebuild if the file is missing, empty, or we are forcing a refresh.
-    needs_build = force or (not p.exists()) or (p.stat().st_size == 0)
-    if not needs_build:
-        # Sanity check: file has content but may be malformed → treat as needs_build
-        try:
-            with p.open("r") as f:
-                first = f.readline().strip()
-            if not first:
-                needs_build = True
-        except Exception:
-            needs_build = True
-
-    if not needs_build:
+    if not force and p.exists() and p.stat().st_size > 0:
         return
 
+    p.parent.mkdir(parents=True, exist_ok=True)
     with p.open("w") as f:
         for d in DEFAULT_DOCS:
             f.write(json.dumps(d) + "\n")
     print(f"[corpus] Wrote {len(DEFAULT_DOCS)} documents to {p}")
 
 
-def load_corpus(path: str = "data/corpus.jsonl") -> List[Dict[str, Any]]:
-    build_default_corpus(path)
+def parse_corpus(text: str, source: str = "corpus") -> List[Dict[str, Any]]:
+    """Parse JSONL text into documents, reporting the offending line on error."""
     docs = []  # type: List[Dict[str, Any]]
-    with open(path) as f:
-        for line in f:
-            line = line.strip()
-            if not line:
-                continue
-            docs.append(json.loads(line))
+    for n, line in enumerate(text.splitlines(), start=1):
+        if not line.strip():
+            continue
+        try:
+            doc = json.loads(line)
+        except json.JSONDecodeError as e:
+            raise ValueError(f"{source}, line {n}: invalid JSON ({e})") from e
+        if not isinstance(doc, dict) or not isinstance(doc.get("text"), str):
+            raise ValueError(f'{source}, line {n}: expected an object with a "text" string')
+        docs.append(doc)
     if not docs:
-        raise RuntimeError(
-            f"Corpus at {path} is empty after build. "
-            f"Delete the file and rerun, or check write permissions."
-        )
+        raise ValueError(f"{source} contains no documents")
     return docs
+
+
+def load_corpus(path: str = DEFAULT_PATH) -> List[Dict[str, Any]]:
+    """
+    Load a JSONL corpus. Only the default corpus is generated when missing; any
+    other missing path is an error rather than silently becoming sea-level data.
+    """
+    if Path(path) == Path(DEFAULT_PATH):
+        build_default_corpus(path)
+    return parse_corpus(Path(path).read_text(encoding="utf-8"), source=str(path))

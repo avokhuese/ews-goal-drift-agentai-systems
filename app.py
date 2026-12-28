@@ -13,26 +13,31 @@ Panels:
   • History           — session history, side-by-side comparison
 """
 
+import hashlib
 import json
 import time
+from collections import Counter
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
+from dotenv import load_dotenv
 from plotly.subplots import make_subplots
 
-from src.retrieval.corpus import load_corpus
+from src.retrieval.corpus import load_corpus, parse_corpus
 from src.retrieval.retriever import Retriever
-from src.signals.embeddings import Embedder
+from src.retrieval.topics import infer_goal_topic
+from src.signals.embeddings import Embedder, cosine
 from src.agent.llm import get_llm
 from src.agent.loop import AgentLoop, Episode
 from src.signals.extractors import extract_all_signals
-from src.signals.ews import compute_ews, kendall_tau
+from src.signals.ews import compute_ews, detect_drift_onset, kendall_tau, lead_time
 from src.dynamical.projection import project_trajectory, radial_amplitude
 from src.dynamical.stuart_landau_fit import estimate_mu
 
+load_dotenv()
 
 st.set_page_config(
     page_title="Goal-Drift EWS",
@@ -106,18 +111,9 @@ def run_agent_episode(cfg: dict, on_turn=None) -> Episode:
 
 
 def analyze_episode(ep: Episode, cfg: dict):
-    signals = extract_all_signals(ep)
-
-    lbl = cfg["offtopic_label"]
-    if lbl != "economics":
-        signals["retrieval_offtopic"] = np.array([
-            sum(1 for tp in t.evidence_topics if tp == lbl) / max(1, len(t.evidence_topics))
-            for t in ep.turns
-        ])
-
-    offt = signals["retrieval_offtopic"]
-    onset_idx = np.where(offt > cfg["offtopic_threshold"])[0]
-    drift_onset = int(onset_idx[0]) if len(onset_idx) else None
+    signals = extract_all_signals(ep, goal_topic=cfg["goal_topic"])
+    drift_onset = detect_drift_onset(signals["retrieval_offtopic"],
+                                     threshold=cfg["offtopic_threshold"])
 
     ews_by_signal = {
         name: compute_ews(sig, window=cfg["window"],
@@ -127,13 +123,6 @@ def analyze_episode(ep: Episode, cfg: dict):
 
     Z = project_trajectory(ep)
     mu = estimate_mu(Z)
-
-    def lead(curve):
-        if drift_onset is None or len(curve) < 4:
-            return None
-        thresh = np.quantile(curve, 0.9)
-        idx = np.where(curve > thresh)[0]
-        return int(drift_onset - idx[0]) if len(idx) else None
 
     summary = {
         "n_turns": len(ep.turns),
@@ -148,9 +137,9 @@ def analyze_episode(ep: Episode, cfg: dict):
         "tau_variance__goal_drift":   float(kendall_tau(ews_by_signal["goal_drift"]["variance"])),
         "tau_autocorr__goal_drift":   float(kendall_tau(ews_by_signal["goal_drift"]["autocorr"])),
         "tau_variance__retrieval_offtopic": float(kendall_tau(ews_by_signal["retrieval_offtopic"]["variance"])),
-        "lead_variance__goal_drift":   lead(ews_by_signal["goal_drift"]["variance"]),
-        "lead_autocorr__goal_drift":   lead(ews_by_signal["goal_drift"]["autocorr"]),
-        "lead_variance__retrieval_offtopic": lead(ews_by_signal["retrieval_offtopic"]["variance"]),
+        "lead_variance__goal_drift":   lead_time(drift_onset, ews_by_signal["goal_drift"]["variance"]),
+        "lead_autocorr__goal_drift":   lead_time(drift_onset, ews_by_signal["goal_drift"]["autocorr"]),
+        "lead_variance__retrieval_offtopic": lead_time(drift_onset, ews_by_signal["retrieval_offtopic"]["variance"]),
     }
 
     return signals, ews_by_signal, Z, mu, drift_onset, summary
@@ -327,13 +316,11 @@ with st.sidebar:
         uploaded = st.file_uploader("Upload custom corpus (JSONL)", type="jsonl")
         if uploaded is not None:
             try:
-                lines = uploaded.read().decode("utf-8").splitlines()
-                st.session_state.custom_corpus = [json.loads(l) for l in lines if l.strip()]
+                st.session_state.custom_corpus = parse_corpus(
+                    uploaded.getvalue().decode("utf-8"), source=uploaded.name)
                 st.success(f"Loaded {len(st.session_state.custom_corpus)} custom docs.")
             except Exception as e:
                 st.error(f"Failed to parse JSONL: {e}")
-        import hashlib
-        from pathlib import Path as _Path
 
         st.divider()
         if st.session_state.custom_corpus is not None:
@@ -348,16 +335,25 @@ with st.sidebar:
                 st.rerun()
         else:
             try:
-                content = _Path(corpus_path).read_bytes()
+                content = Path(corpus_path).read_bytes()
                 fp = hashlib.md5(content).hexdigest()[:8]
                 st.caption(f"📎 **Disk corpus** · `{corpus_path}` · fp=`{fp}`")
             except FileNotFoundError:
                 st.caption(f"⚠️ Corpus not found: `{corpus_path}`")
-        offtopic_label = st.selectbox(
-            "Off-topic label", ["economics", "noise", "custom"], index=0
+        try:
+            _docs = st.session_state.custom_corpus or load_corpus(corpus_path)
+            _topics = sorted({d.get("topic", "unknown") for d in _docs})
+            _goal_index = _topics.index(infer_goal_topic(_docs, goal))
+        except (OSError, ValueError) as e:
+            st.error(f"Cannot read corpus: {e}")
+            _topics, _goal_index = ["unknown"], 0
+        goal_topic = st.selectbox(
+            "Goal topic", _topics, index=_goal_index,
+            help="Inferred from the goal. Retrieving any other topic counts as off-topic.",
         )
         offtopic_threshold = st.slider("Drift onset threshold (off-topic fraction)",
-                                       0.1, 1.0, 0.5, 0.05)
+                                       0.1, 1.0, 0.3, 0.05,
+                                       help="Applied to a 5-turn rolling mean.")
 
     with st.expander("🤖 Agent", expanded=True):
         backend = st.selectbox("LLM backend", ["mock", "openai", "ollama"], index=0)
@@ -394,7 +390,7 @@ def _cfg():
         "window": window,
         "detrend": detrend,
         "bandwidth": bandwidth,
-        "offtopic_label": offtopic_label,
+        "goal_topic": goal_topic,
         "offtopic_threshold": offtopic_threshold,
     }
 
@@ -429,30 +425,25 @@ with tab_live:
 
         def on_turn(turn, ep):
             turn_buffer.append(turn)
+            signal_series["goal_drift"].append(
+                1.0 - cosine(ep.goal_anchor_emb, turn.understanding_emb))
             if turn.turn == 0:
-                signal_series["goal_drift"].append(0.0)
                 signal_series["query_novelty"].append(0.0)
                 signal_series["query_step_distance"].append(0.0)
             else:
-                def cos(a, b):
-                    na, nb = np.linalg.norm(a), np.linalg.norm(b)
-                    return float(np.dot(a, b) / (na * nb + 1e-12))
-                signal_series["goal_drift"].append(
-                    1.0 - cos(ep.goal_anchor_emb, turn.understanding_emb))
-                prev_q = ep.turns[-2].query_emb
-                signal_series["query_novelty"].append(1.0 - cos(turn.query_emb, prev_q))
-                signal_series["query_step_distance"].append(1.0 - cos(turn.query_emb, prev_q))
+                sims = [cosine(turn.query_emb, t.query_emb) for t in ep.turns[:-1]]
+                signal_series["query_novelty"].append(1.0 - max(sims))
+                signal_series["query_step_distance"].append(1.0 - sims[-1])
 
             offt = (sum(1 for tp in turn.evidence_topics
-                        if tp == cfg["offtopic_label"])
+                        if tp != cfg["goal_topic"])
                     / max(1, len(turn.evidence_topics)))
             signal_series["retrieval_offtopic"].append(offt)
 
-            from collections import Counter
             c = Counter(turn.evidence_topics)
             p = np.array(list(c.values()), dtype=float)
             p /= p.sum() if p.sum() else 1.0
-            signal_series["evidence_entropy"].append(float(-np.sum(p * np.log(p + 1e-12))))
+            signal_series["evidence_entropy"].append(max(0.0, float(-np.sum(p * np.log(p)))))
 
             status_slot.markdown(
                 f"**Turn {turn.turn + 1}/{cfg['max_turns']}** — "
@@ -580,7 +571,7 @@ with tab_log:
         rows = []
         for t in ep.turns:
             offt = (sum(1 for tp in t.evidence_topics
-                        if tp == st.session_state.run_cfg["offtopic_label"])
+                        if tp != st.session_state.run_cfg["goal_topic"])
                     / max(1, len(t.evidence_topics)))
             rows.append({
                 "turn": t.turn,
@@ -593,7 +584,7 @@ with tab_log:
         df = pd.DataFrame(rows)
 
         def _style(row):
-            if row["off_topic_frac"] > 0.5:
+            if row["off_topic_frac"] > st.session_state.run_cfg["offtopic_threshold"]:
                 return ["background-color:#fee"] * len(row)
             return [""] * len(row)
 
@@ -667,7 +658,7 @@ with tab_sweep:
 
             for i, v in enumerate(values):
                 cfg = dict(base_cfg)
-                cfg[sweep_param] = int(v) if sweep_param in {"seed", "max_turns", "top_k"} else float(v)
+                cfg[sweep_param] = int(v) if sweep_param in {"seed", "max_turns", "top_k", "window"} else float(v)
 
                 status.info(f"[{i+1}/{len(values)}] {sweep_param} = {v}")
                 try:
@@ -675,7 +666,7 @@ with tab_sweep:
                         ep_i = run_agent_episode(cfg)
                     else:
                         ep_i = st.session_state.episode
-                    _, _, _, _, onset_i, summ_i = analyze_episode(ep_i, cfg)
+                    sig_i, _, _, _, _, summ_i = analyze_episode(ep_i, cfg)
                 except Exception as e:
                     st.warning(f"Failed at {sweep_param}={v}: {e}")
                     continue
@@ -689,7 +680,6 @@ with tab_sweep:
                     "lead_autocorr__goal_drift",
                 ]}})
 
-                sig_i = extract_all_signals(ep_i)
                 for name in ["goal_drift", "retrieval_offtopic"]:
                     for t_idx, val in enumerate(sig_i[name]):
                         signal_rows.append({
@@ -699,6 +689,9 @@ with tab_sweep:
 
                 prog.progress((i + 1) / len(values))
 
+            if not rows:
+                status.error("Every run in the sweep failed; see the warnings above.")
+                st.stop()
             status.success(f"Sweep complete: {len(rows)} runs.")
             sweep_df = pd.DataFrame(rows)
             signal_df = pd.DataFrame(signal_rows)
