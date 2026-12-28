@@ -65,14 +65,16 @@ PCA-projected trajectory. A corpus-aware mock LLM lets us switch off the
 gradual rise in drift, which gives a null condition. Over 30 seeds per condition, the heuristic drift
 onset fires in every drifting run and in two non-drifting runs, but the
 indicators do not convincingly anticipate it. Rising goal-drift variance, the
-textbook precursor, fires a median of 6.5 turns \emph{after} onset. Most
+textbook precursor, fires a median of 6.5 turns \emph{after} onset with TF-IDF
+embeddings. Most
 indicators with positive lead times fire about as early, or earlier, without
 drift, so a
-positive lead time alone is not evidence of a precursor. Among the trends, only that of
-query-novelty variance clearly separates the two conditions (AUC $0.86$), and it
-does so retrospectively. We conclude that lead times must be reported against a
-no-drift null, and that on this testbed the indicators characterise drift rather
-than predict it.
+positive lead time alone is not evidence of a precursor. The one trend that clearly separates the
+two conditions, query-novelty variance (AUC $0.86$), does so only in retrospect
+and weakens to AUC $0.63$ ($p = 0.085$) when the same episodes are embedded with
+a sentence transformer. We conclude that lead times must be reported against a
+no-drift null and results checked across embedders, and that on this testbed the
+indicators neither predict drift nor characterise it robustly.
 \end{abstract}
 
 \begin{IEEEkeywords}
@@ -859,12 +861,14 @@ The null condition also matters for lead times. The detector fires when an
 indicator first exceeds its \emph{own} 90th percentile, so it fires at some
 turn in every episode, whether or not there is drift. We therefore compare each
 median lead time $L$ with $L_0$, obtained from the same indicator in
-non-drifting runs. Table~\ref{tab:seeds} and the baselines give four findings.
+non-drifting runs. Table~\ref{tab:seeds} and the baselines give four
+findings for TF-IDF; Section~\ref{sec:results:ablation} repeats the comparison
+with a sentence transformer, which changes the first and the last.
 
 \begin{table*}[!t]
     \centering
     \small
-    \caption{EWS indicators over $n = 30$ seeds with drift
+    \caption{EWS indicators over $n = 30$ seeds (TF-IDF) with drift
              ($\rho_{\text{dp}} = 0.9$) and without
              ($\rho_{\text{dp}} = 0$); $k = 3$, $w = 15$, $\sigma = 4.0$.
              $\tau$ is given as mean $\pm$ standard deviation. AUC is the
@@ -902,7 +906,8 @@ onset and significantly \emph{later} than in non-drifting runs
 ($p < 0.001$). The likely reason is that variance is largest when on-goal and
 off-topic turns are mixed most evenly: averaged over the drifting runs, the curve
 peaks at turn~42, about ten turns after the median onset, and then falls.
-The simple threshold B2 has a median lead of $-2.0$ turns, so the rolling
+The simple threshold B2 has a median lead of $-2.0$ turns over the 22 runs in
+which it fires (tied values keep it silent in the other eight), so the rolling
 variance does not improve on the raw signal.
 
 \textbf{It does not beat a random detector either.} We sample B3 1000 times per
@@ -921,7 +926,7 @@ similar or longer lead without drift. The one candidate precursor is
 $L_0 = +1.0$; $p = 0.039$). It does not survive correction for ten
 comparisons, and it derives from the same stream as the onset label.
 
-\textbf{One trend separates the conditions.} The variance of
+\textbf{One trend separates the conditions with TF-IDF.} The variance of
 \textit{query\_novelty} falls clearly without drift ($\tau = -0.50$), as the
 agent exhausts its on-goal vocabulary, but hardly at all with drift
 ($-0.08$), as off-topic terms keep queries novel (AUC $0.86$, $p < 0.001$).
@@ -939,6 +944,32 @@ bandwidth~$\sigma$, the embedding backend, and the retrieval depth~$k$. For
 $w$ and $\sigma$ we report the mean Kendall-$\tau$ of \textit{goal\_drift}
 variance over the seeds of Section~\ref{sec:results:seeds}.
 
+\begin{table}[!t]
+    \centering
+    \small
+    \caption{The episodes of Table~\ref{tab:seeds} embedded with
+             \texttt{all-MiniLM-L6-v2}. Columns are as in
+             Table~\ref{tab:seeds} and refer to MiniLM, except the first AUC.
+             The two label-based signals do not depend on the embedder and are
+             omitted.}
+    \label{tab:minilm}
+    \setlength{\tabcolsep}{2pt}
+    \footnotesize
+    \begin{tabular}{@{}l l r r r r r r@{}}
+        \toprule
+        & & \multicolumn{2}{c}{AUC} & & & & \\
+        Signal & Ind. & TF-IDF & MiniLM & $p_\tau$ & $L$ & $L_0$ & $p_L$ \\
+        \midrule
+        Goal drift & Var & $0.66$ & $0.50$ & $0.994$ & $-2.5$ & $-1.0$ & $0.801$ \\
+         & AR(1) & $0.56$ & $0.50$ & $0.994$ & $+6.0$ & $-1.0$ & $0.105$ \\
+        Query novelty & Var & $0.86$ & $0.63$ & $0.085$ & $+17.5$ & $+18.0$ & $0.161$ \\
+         & AR(1) & $0.54$ & $0.55$ & $0.544$ & $+6.5$ & $+8.0$ & $0.870$ \\
+        Query step dist. & Var & $0.47$ & $0.47$ & $0.706$ & $+14.5$ & $+16.0$ & $0.402$ \\
+         & AR(1) & $0.38$ & $0.45$ & $0.525$ & $+11.5$ & $+7.5$ & $0.355$ \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
 \begin{itemize}
     \item \textbf{Window $w$.} Increasing $w$ from $5$ to $30$ raises the mean
     trend with drift from $+0.10$ to $+0.37$, but also its spread without drift
@@ -954,9 +985,20 @@ variance over the seeds of Section~\ref{sec:results:seeds}.
     \texttt{all-MiniLM-L6-v2} on the seed-42 episode flips the sign of four of
     the ten $\tau$ values. The \textit{goal\_drift} variance trend drops from
     $+0.64$ to $-0.02$, and both \textit{query\_step\_distance} trends reverse.
-    The two label-based signals are unaffected by construction. Trends of
-    embedding-based signals are thus not robust to the embedder on this
-    episode.
+    The two label-based signals are unaffected by construction.
+
+    The mock's queries and the retriever do not use embeddings, so the same 60
+    episodes can be scored with both embedders (Table~\ref{tab:minilm}). The
+    TF-IDF findings that rest on embeddings do not carry over. The
+    \textit{query\_novelty} variance trend still falls more without drift
+    ($-0.37$ against $-0.24$), but the separation is weaker and not significant
+    (AUC $0.63$, $p = 0.085$). The \textit{goal\_drift} variance trend vanishes
+    in both conditions, and its fire turn no longer differs between them
+    ($p = 0.80$). No embedding-based indicator reaches even the uncorrected
+    $0.05$ level. B2 now has a median lead of $+12.0$ turns, but $+23.0$ without
+    drift, so this too is no early warning. The sign of $\hat{\mu}_t$ remains
+    uninformative: it turns negative in 21 non-drifting runs and, marginally, in
+    one drifting run.
 
     \item \textbf{Retrieval depth $k$.} At $\theta = 0.3$ the onset fires in
     all 30 drifting runs for $k = 3$, $5$, and $7$, with median onsets of $32$,
@@ -999,19 +1041,20 @@ The prototype formalises the query-retrieve-revise loop as a discrete-time map,
 extracts five per-turn observables without architectural modification, applies
 classical early-warning indicators to each, and fits a Stuart--Landau normal
 form to the PCA-projected semantic trajectory. The main result is negative.
-Over 30 seeds, rising \textit{goal\_drift} variance fires a median of $6.5$
-turns after the heuristic onset, and later than it does in runs without drift.
+Over 30 seeds with TF-IDF embeddings, rising \textit{goal\_drift} variance fires
+a median of $6.5$ turns after the heuristic onset, and later than it does in runs
+without drift; with MiniLM its timing does not differ between the two.
 Most other indicators have positive lead times, but these are mostly similar or
-longer when there is no drift. The estimated Stuart--Landau parameter never
-changes sign in drifting runs, yet briefly does in every non-drifting run, so its
-sign does not indicate drift. We therefore find no convincing evidence of critical slowing down before
+longer when there is no drift. The estimated Stuart--Landau parameter turns negative mainly in \emph{non-drifting}
+runs, so its sign does not indicate drift. We therefore find no convincing evidence of critical slowing down before
 drift on this testbed.
 
 Two results are useful beyond that. First, lead times need a no-drift null: a
-detector defined by an indicator's own quantile always fires, and the sign of
-its lead can change with the onset threshold alone. Second, the variance trend
-of \textit{query\_novelty} separates drifting from non-drifting runs in
-retrospect (AUC $0.86$), through a decline that fails to occur.
+detector defined by an indicator's own quantile fires almost regardless of drift, and the sign of
+its lead can change with the onset threshold alone. Second, results can depend on the
+embedder: the variance trend of \textit{query\_novelty} separates drifting from
+non-drifting runs in retrospect with TF-IDF (AUC $0.86$), but not reliably with
+MiniLM (AUC $0.63$, $p = 0.085$) on the same episodes.
 
 These findings are limited to a mock LLM on a 14-document corpus, in which
 drift is a gradual rise in the probability of off-topic terms. This process has
@@ -1021,7 +1064,8 @@ a proxy derived from one of the monitored signals, and both detrending and the
 quantile rule use the whole episode, so nothing here was tested online. We
 therefore present the framework as a diagnostic \emph{lens}, not a detector.
 Future work should test the \textit{query\_novelty} and
-\textit{retrieval\_offtopic} candidates on fresh seeds and on real LLMs, with
+\textit{retrieval\_offtopic} candidates on fresh seeds, with several embedders
+and on real LLMs, with
 independent drift labels and indicators computed only from past turns. It should
 also go beyond the single synthetic corpus used here. The prototype already
 accepts any corpus of topic-labelled documents, so two extensions are direct:

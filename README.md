@@ -11,15 +11,17 @@ lag-1 autocorrelation, skewness and their Kendall-τ trends, and fits a
 Stuart–Landau normal form to the PCA-projected trajectory. A corpus-aware mock
 LLM lets drift be switched off, which gives a null condition.
 
-Main findings, over 30 seeds with and 30 without drift:
+Main findings, over 30 seeds with and 30 without drift (TF-IDF embeddings unless
+stated):
 
 - The drift onset label fires in 30/30 drifting and 2/30 non-drifting runs.
 - Rising goal-drift variance, the textbook precursor, fires a median of 6.5
-  turns *after* onset.
+  turns *after* onset. With MiniLM embeddings its timing does not differ between
+  the two conditions.
 - Most indicators with a positive lead time fire about as early without drift,
   so lead times need a no-drift null.
 - The variance trend of query novelty separates the two conditions (AUC 0.86),
-  but only in retrospect.
+  but only in retrospect, and not reliably with MiniLM (AUC 0.63, p = 0.085).
 
 The full report is in
 [`Goal_Drift_EWS_Report/main.pdf`](Goal_Drift_EWS_Report/main.pdf).
@@ -103,6 +105,12 @@ python scripts/report_stats.py   # also writes results/metrics/report_*.csv
 The TF-IDF vs. `all-MiniLM-L6-v2` comparison needs `sentence-transformers` (the
 model is downloaded on first use) and is skipped if the package is not installed.
 If it hangs on the CPU, set `OMP_NUM_THREADS=1`.
+
+To repeat the multi-seed tables with MiniLM (saved as `report_*_minilm.csv`):
+
+```bash
+python scripts/report_stats.py --embedder sentence-transformers
+```
 
 ## Tests
 

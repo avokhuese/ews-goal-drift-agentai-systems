@@ -39,6 +39,21 @@ def iqr(x):
     return "[%.1f, %.1f]" % tuple(np.percentile(x, [25, 75])) if len(x) else "-"
 
 
+class CachedEmbedder(Embedder):
+    """Embedder that encodes each distinct text once; the mock repeats many."""
+
+    def fit(self, corpus):
+        self._cache = {}
+        return super().fit(corpus)
+
+    def encode(self, texts):
+        texts = [texts] if isinstance(texts, str) else texts
+        for t in texts:
+            if t not in self._cache:
+                self._cache[t] = super().encode(t)[0]
+        return np.array([self._cache[t] for t in texts])
+
+
 def compare_embedders(episode, metrics):
     """Kendall-tau of every indicator on one saved episode under both embedders."""
     try:
@@ -65,7 +80,11 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--results", default=str(ROOT / "results"))
     p.add_argument("--seeds", type=int, default=30)
+    p.add_argument("--embedder", default="tfidf", choices=["tfidf", "sentence-transformers"],
+                   help="Embedder for the multi-seed runs; sentence-transformers "
+                        "results are saved as report_*_minilm.csv.")
     args = p.parse_args()
+    suffix = "" if args.embedder == "tfidf" else "_minilm"
     metrics = Path(args.results) / "metrics"
     pd.set_option("display.width", 200, "display.max_columns", 30)
 
@@ -91,7 +110,7 @@ def main():
     docs = load_corpus(str(ROOT / "data/corpus.jsonl"))
     topic = infer_goal_topic(docs, GOAL)
     retriever = Retriever(docs)
-    embedder = Embedder("tfidf").fit([d["text"] for d in docs] + [GOAL])
+    embedder = CachedEmbedder(args.embedder).fit([d["text"] for d in docs] + [GOAL])
 
     def episodes(dp, k):
         for seed in range(args.seeds):
@@ -116,7 +135,7 @@ def main():
                             f"iqr_{ind}": iqr(lead)})
             rows.append(row)
     seeds = pd.DataFrame(rows)
-    seeds.to_csv(metrics / "report_seeds.csv", index=False)
+    seeds.to_csv(metrics / f"report_seeds{suffix}.csv", index=False)
     print(seeds.round(2).to_string())
 
     for dp in (0.0, 0.9):
@@ -148,7 +167,7 @@ def main():
                               "early_pct": 100 * np.mean(on - fire[0.9] > 0),
                               "null_early_pct": 100 * np.mean(null > 0), "p_fire": pval})
     null_table = pd.DataFrame(null_rows)
-    null_table.to_csv(metrics / "report_drift_vs_null.csv", index=False)
+    null_table.to_csv(metrics / f"report_drift_vs_null{suffix}.csv", index=False)
     print(null_table.round(3).to_string())
 
     # Baselines: B2 = goal_drift above its own 90th percentile, B3 = random turn.
@@ -160,6 +179,12 @@ def main():
     for label, lead in (("B2", b2), ("B3 turns 0-59", np.repeat(ons, 1000) - rng.randint(0, 60, 1000 * len(ons))),
                         ("B3 turns 14-59", np.repeat(ons, 1000) - rng.randint(14, 60, 1000 * len(ons)))):
         print(f"{label}: median lead {np.median(lead):.1f} IQR {iqr(lead)}")
+    # B2 can stay silent: with tied values nothing lies strictly above the quantile.
+    b2_fire = {dp: -np.array([l for l in (lead_time(0, s["goal_drift"]) for s, _ in runs[dp, 3])
+                              if l is not None]) for dp in (0.0, 0.9)}
+    print(f"B2 null: median lead {np.median(np.subtract.outer(ons, b2_fire[0.0])):.1f}, fire-turn "
+          f"p={mannwhitneyu(b2_fire[0.9], b2_fire[0.0], alternative='two-sided')[1]:.4f}, "
+          f"runs fired (no drift, drift) {len(b2_fire[0.0])}, {len(b2_fire[0.9])}")
     for dp in (0.0, 0.9):
         mu = np.array([m["mu"] for _, m in runs[dp, 3]])
         curve = np.mean([compute_ews(s["goal_drift"])["variance"] for s, _ in runs[dp, 3]], axis=0)
@@ -181,7 +206,7 @@ def main():
                          "median_onset": np.median(fired) if fired else np.nan,
                          "median_lead": np.median(lead) if lead else np.nan})
     grid = pd.DataFrame(grid)
-    grid.to_csv(metrics / "report_threshold_grid.csv", index=False)
+    grid.to_csv(metrics / f"report_threshold_grid{suffix}.csv", index=False)
     print(grid.to_string())
 
     for param, values in (("window", (5, 10, 15, 20, 30)), ("bandwidth", (1, 2, 3, 4, 5, 8, 15))):
@@ -189,7 +214,7 @@ def main():
             rep = compute_ews(signals["goal_drift"].values, **{param: v})["tau_variance"]
             t = {dp: [compute_ews(s["goal_drift"], **{param: v})["tau_variance"]
                       for s, _ in runs[dp, 3]] for dp in (0.0, 0.9)}
-            print(f"{param}={v}: episode {rep:+.2f} | drift {np.mean(t[0.9]):+.2f}±{np.std(t[0.9]):.2f}"
+            print(f"{param}={v}: TF-IDF episode {rep:+.2f} | drift {np.mean(t[0.9]):+.2f}±{np.std(t[0.9]):.2f}"
                   f" | no drift {np.mean(t[0.0]):+.2f}±{np.std(t[0.0]):.2f}")
 
 
